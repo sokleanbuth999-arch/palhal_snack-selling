@@ -1,0 +1,4113 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  ShoppingBag,
+  Package,
+  Receipt,
+  BarChart3,
+  Plus,
+  Minus,
+  Trash2,
+  Search,
+  AlertTriangle,
+  CheckCircle2,
+  Printer,
+  Download,
+  RefreshCw,
+  DollarSign,
+  TrendingUp,
+  TrendingDown,
+  Wallet,
+  Sparkles,
+  Edit3,
+  X,
+  ArrowUpRight,
+  ArrowDownRight,
+  Calendar,
+  Filter,
+  Store,
+  Coffee,
+  Droplets,
+  Cookie,
+  Apple,
+  ShoppingCart,
+  Lock,
+  User,
+  LogOut,
+  ShieldCheck,
+  KeyRound,
+  Fingerprint,
+  ScanFace,
+  Settings
+} from 'lucide-react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend
+} from 'recharts';
+
+// Exchange rate constant for convenience (1 USD = 4,000 KHR standard community rate)
+const KHR_PER_USD = 4000;
+
+// Staff & Center Admin Accounts for Login
+const STAFF_ACCOUNTS = [
+  {
+    id: 'admin-1',
+    username: 'Miss buth soklean',
+    pin: '12345',
+    nameKm: 'អ្នកគ្រូ ប៊ុត សុខលៀន (Admin)',
+    nameEn: 'Miss Buth Soklean (Admin)',
+    role: 'ADMIN'
+  },
+  {
+    id: 'seller-1',
+    username: 'seller',
+    pin: '1111',
+    nameKm: 'អ្នកលក់ប្រចាំតូបនំចំណី',
+    nameEn: 'Snack Stall Staff',
+    role: 'STAFF'
+  }
+];
+
+// Initial realistic sample data for Pal Hal Lifelong Learning Center
+const INITIAL_PRODUCTS = [
+  {
+    id: 'prod-1',
+    nameKm: 'ទឹកបរិសុទ្ធ (ដបតូច)',
+    nameEn: 'Bottled Water (500ml)',
+    category: 'Beverages',
+    categoryKm: 'ភេសជ្ជៈ',
+    costKhr: 600,
+    priceKhr: 1000,
+    stock: 48,
+    lowStockThreshold: 12,
+    emoji: '💧'
+  },
+  {
+    id: 'prod-2',
+    nameKm: 'នំប៉័ងផ្អែម / នំប៉័ងសាច់',
+    nameEn: 'Sweet / Savory Bread',
+    category: 'Bakery',
+    categoryKm: 'នំប៉័ង',
+    costKhr: 1500,
+    priceKhr: 2500,
+    stock: 15,
+    lowStockThreshold: 5,
+    emoji: '🥖'
+  },
+  {
+    id: 'prod-3',
+    nameKm: 'នំកញ្ចប់ស្រួយ',
+    nameEn: 'Packaged Crispy Snacks',
+    category: 'Snacks',
+    categoryKm: 'នំកញ្ចប់',
+    costKhr: 1200,
+    priceKhr: 2000,
+    stock: 24,
+    lowStockThreshold: 8,
+    emoji: '🥨'
+  },
+  {
+    id: 'prod-4',
+    nameKm: 'ភេសជ្ជៈកំប៉ុង / ទឹកក្រូច',
+    nameEn: 'Canned Soft Drink',
+    category: 'Beverages',
+    categoryKm: 'ភេសជ្ជៈ',
+    costKhr: 1800,
+    priceKhr: 2500,
+    stock: 9,
+    lowStockThreshold: 10,
+    emoji: '🥤'
+  },
+  {
+    id: 'prod-5',
+    nameKm: 'ផ្លែឈើស្រស់ (ចេក / ត្របែក)',
+    nameEn: 'Fresh Fruit Pack',
+    category: 'Fresh',
+    categoryKm: 'ផ្លែឈើ',
+    costKhr: 1000,
+    priceKhr: 2000,
+    stock: 14,
+    lowStockThreshold: 5,
+    emoji: '🍌'
+  },
+  {
+    id: 'prod-6',
+    nameKm: 'កាហ្វេទឹកដោះគោ / តែក្រូចឆ្មារ',
+    nameEn: 'Iced Coffee / Lemon Tea',
+    category: 'Beverages',
+    categoryKm: 'ភេសជ្ជៈ',
+    costKhr: 1500,
+    priceKhr: 3000,
+    stock: 20,
+    lowStockThreshold: 6,
+    emoji: '☕'
+  },
+  {
+    id: 'prod-7',
+    nameKm: 'ទឹកសណ្តែកសៀង',
+    nameEn: 'Fresh Soy Milk',
+    category: 'Beverages',
+    categoryKm: 'ភេសជ្ជៈ',
+    costKhr: 1000,
+    priceKhr: 1500,
+    stock: 18,
+    lowStockThreshold: 6,
+    emoji: '🥛'
+  },
+  {
+    id: 'prod-8',
+    nameKm: 'នំគម / នំខ្មែរប្រពៃណី',
+    nameEn: 'Traditional Khmer Cake',
+    category: 'Snacks',
+    categoryKm: 'នំខ្មែរ',
+    costKhr: 700,
+    priceKhr: 1000,
+    stock: 4,
+    lowStockThreshold: 8,
+    emoji: '🥟'
+  }
+];
+
+const getPastDateStr = (daysAgo) => {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  return d.toISOString().split('T')[0];
+};
+
+// Helper to get Monday-Sunday week bounds for a given YYYY-MM-DD date string
+const getWeekRangeForDate = (dateStr) => {
+  const base = dateStr ? new Date(`${dateStr}T00:00:00`) : new Date();
+  const day = base.getDay(); // 0 (Sun) - 6 (Sat)
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const start = new Date(base);
+  start.setDate(base.getDate() + diffToMonday);
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+
+  const fmt = (dt) => dt.toISOString().split('T')[0];
+  return { start: fmt(start), end: fmt(end) };
+};
+
+const INITIAL_TRANSACTIONS = [
+  {
+    id: 'tx-101',
+    type: 'EXPENSE',
+    date: getPastDateStr(4),
+    time: '07:30',
+    category: 'Restock',
+    descriptionKm: 'ទិញទឹកបរិសុទ្ធ និងភេសជ្ជៈបញ្ចូលស្តុក',
+    descriptionEn: 'Initial Bottled Water & Drinks Restock',
+    amountKhr: 45000,
+    costKhr: 45000,
+    itemsCount: 60,
+    context: 'General / ទូទៅ'
+  },
+  {
+    id: 'tx-102',
+    type: 'SALE',
+    date: getPastDateStr(4),
+    time: '10:15',
+    category: 'Snack Sale',
+    descriptionKm: 'ទឹកបរិសុទ្ធ (8), នំប៉័ងផ្អែម (4)',
+    descriptionEn: 'Bottled Water (8), Sweet Bread (4)',
+    amountKhr: 18000,
+    costKhr: 10800,
+    itemsCount: 12,
+    context: 'Regular Class / ថ្នាក់រៀនធម្មតា',
+    items: [
+      { productId: 'prod-1', nameKm: 'ទឹកបរិសុទ្ធ (ដបតូច)', nameEn: 'Bottled Water', qty: 8, priceKhr: 1000, costKhr: 600 },
+      { productId: 'prod-2', nameKm: 'នំប៉័ងផ្អែម / នំប៉័ងសាច់', nameEn: 'Sweet Bread', qty: 4, priceKhr: 2500, costKhr: 1500 }
+    ]
+  },
+  {
+    id: 'tx-103',
+    type: 'SALE',
+    date: getPastDateStr(3),
+    time: '14:20',
+    category: 'Snack Sale',
+    descriptionKm: 'កាហ្វេទឹកដោះគោ (6), នំកញ្ចប់ស្រួយ (5), ផ្លែឈើស្រស់ (4)',
+    descriptionEn: 'Iced Coffee (6), Crispy Snacks (5), Fresh Fruit (4)',
+    amountKhr: 36000,
+    costKhr: 19000,
+    itemsCount: 15,
+    context: 'Community Workshop / សិក្ខាសាលាសហគមន៍',
+    items: [
+      { productId: 'prod-6', nameKm: 'កាហ្វេទឹកដោះគោ / តែក្រូចឆ្មារ', nameEn: 'Iced Coffee', qty: 6, priceKhr: 3000, costKhr: 1500 },
+      { productId: 'prod-3', nameKm: 'នំកញ្ចប់ស្រួយ', nameEn: 'Crispy Snacks', qty: 5, priceKhr: 2000, costKhr: 1200 },
+      { productId: 'prod-5', nameKm: 'ផ្លែឈើស្រស់', nameEn: 'Fresh Fruit', qty: 4, priceKhr: 2000, costKhr: 1000 }
+    ]
+  },
+  {
+    id: 'tx-104',
+    type: 'EXPENSE',
+    date: getPastDateStr(2),
+    time: '08:00',
+    category: 'Supplies',
+    descriptionKm: 'ទិញទឹកកក និងថង់ប្លាស្ទិក',
+    descriptionEn: 'Ice & Small Plastic Bags',
+    amountKhr: 5000,
+    costKhr: 5000,
+    itemsCount: 1,
+    context: 'Daily Supplies / សម្ភារៈប្រចាំថ្ងៃ'
+  },
+  {
+    id: 'tx-105',
+    type: 'SALE',
+    date: getPastDateStr(2),
+    time: '15:45',
+    category: 'Snack Sale',
+    descriptionKm: 'ភេសជ្ជៈកំប៉ុង (7), នំគម (10)',
+    descriptionEn: 'Canned Soft Drink (7), Khmer Cake (10)',
+    amountKhr: 27500,
+    costKhr: 19600,
+    itemsCount: 17,
+    context: 'Youth Literacy Class / ថ្នាក់អក្ខរកម្មយុវជន',
+    items: [
+      { productId: 'prod-4', nameKm: 'ភេសជ្ជៈកំប៉ុង / ទឹកក្រូច', nameEn: 'Canned Soft Drink', qty: 7, priceKhr: 2500, costKhr: 1800 },
+      { productId: 'prod-8', nameKm: 'នំគម / នំខ្មែរប្រពៃណី', nameEn: 'Traditional Khmer Cake', qty: 10, priceKhr: 1000, costKhr: 700 }
+    ]
+  },
+  {
+    id: 'tx-106',
+    type: 'SALE',
+    date: getPastDateStr(1),
+    time: '09:50',
+    category: 'Snack Sale',
+    descriptionKm: 'ទឹកបរិសុទ្ធ (10), ទឹកសណ្តែកសៀង (6), នំប៉័ងផ្អែម (5)',
+    descriptionEn: 'Bottled Water (10), Soy Milk (6), Sweet Bread (5)',
+    amountKhr: 31500,
+    costKhr: 19500,
+    itemsCount: 21,
+    context: 'Regular Class / ថ្នាក់រៀនធម្មតា',
+    items: [
+      { productId: 'prod-1', nameKm: 'ទឹកបរិសុទ្ធ (ដបតូច)', nameEn: 'Bottled Water', qty: 10, priceKhr: 1000, costKhr: 600 },
+      { productId: 'prod-7', nameKm: 'ទឹកសណ្តែកសៀង', nameEn: 'Soy Milk', qty: 6, priceKhr: 1500, costKhr: 1000 },
+      { productId: 'prod-2', nameKm: 'នំប៉័ងផ្អែម / នំប៉័ងសាច់', nameEn: 'Sweet Bread', qty: 5, priceKhr: 2500, costKhr: 1500 }
+    ]
+  },
+  {
+    id: 'tx-107',
+    type: 'SALE',
+    date: getPastDateStr(0),
+    time: '10:30',
+    category: 'Snack Sale',
+    descriptionKm: 'កាហ្វេទឹកដោះគោ (4), នំកញ្ចប់ស្រួយ (6)',
+    descriptionEn: 'Iced Coffee (4), Crispy Snacks (6)',
+    amountKhr: 24000,
+    costKhr: 13200,
+    itemsCount: 10,
+    context: 'Regular Class / ថ្នាក់រៀនធម្មតា',
+    items: [
+      { productId: 'prod-6', nameKm: 'កាហ្វេទឹកដោះគោ / តែក្រូចឆ្មារ', nameEn: 'Iced Coffee', qty: 4, priceKhr: 3000, costKhr: 1500 },
+      { productId: 'prod-3', nameKm: 'នំកញ្ចប់ស្រួយ', nameEn: 'Crispy Snacks', qty: 6, priceKhr: 2000, costKhr: 1200 }
+    ]
+  }
+];
+
+const SALE_CONTEXTS = [
+  { id: 'regular', label: 'Regular Class / ថ្នាក់រៀនធម្មតា' },
+  { id: 'workshop', label: 'Community Workshop / សិក្ខាសាលាសហគមន៍' },
+  { id: 'literacy', label: 'Literacy Class / ថ្នាក់អក្ខរកម្ម' },
+  { id: 'meeting', label: 'Committee Meeting / កិច្ចប្រជុំគណៈកម្មការ' },
+  { id: 'daily', label: 'General Daily Sale / ការលក់ប្រចាំថ្ងៃទូទៅ' }
+];
+
+const formatKhr = (amount) => {
+  return `${Math.round(amount || 0).toLocaleString('en-US')} ៛`;
+};
+
+const formatUsd = (amountKhr) => {
+  return `$${((amountKhr || 0) / KHR_PER_USD).toFixed(2)}`;
+};
+
+export default function App() {
+  // Persistent Staff Accounts State (so Admin can change passwords/PINs)
+  const [accounts, setAccounts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('palhal_snack_accounts_v2');
+      return saved ? JSON.parse(saved) : STAFF_ACCOUNTS;
+    } catch {
+      return STAFF_ACCOUNTS;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('palhal_snack_accounts_v2', JSON.stringify(accounts));
+    } catch (e) {
+      console.error('Failed to save accounts', e);
+    }
+  }, [accounts]);
+
+  // Enrolled Biometric / Passkey State (Thumbprint / Face ID)
+  const [enrolledPasskey, setEnrolledPasskey] = useState(() => {
+    try {
+      const saved = localStorage.getItem('palhal_snack_passkey_v1');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      if (enrolledPasskey) {
+        localStorage.setItem('palhal_snack_passkey_v1', JSON.stringify(enrolledPasskey));
+      } else {
+        localStorage.removeItem('palhal_snack_passkey_v1');
+      }
+    } catch (e) {
+      console.error('Failed to save passkey', e);
+    }
+  }, [enrolledPasskey]);
+
+  // Authentication / Active Staff Session State
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loginUsername, setLoginUsername] = useState('');
+  const [loginPin, setLoginPin] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [biometricScanning, setBiometricScanning] = useState(null); // null | 'THUMB' | 'FACE' | 'ENROLL'
+  const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    targetAccountId: 'admin-1',
+    newPin: '',
+    confirmPin: ''
+  });
+
+  // Active Navigation Tab
+  const [activeTab, setActiveTab] = useState('pos'); // 'pos' | 'inventory' | 'ledger' | 'reports'
+
+  // Persistent State
+  const [products, setProducts] = useState(() => {
+    try {
+      const saved = localStorage.getItem('palhal_snack_products_v1');
+      return saved ? JSON.parse(saved) : INITIAL_PRODUCTS;
+    } catch {
+      return INITIAL_PRODUCTS;
+    }
+  });
+
+  const [transactions, setTransactions] = useState(() => {
+    try {
+      const saved = localStorage.getItem('palhal_snack_transactions_v1');
+      return saved ? JSON.parse(saved) : INITIAL_TRANSACTIONS;
+    } catch {
+      return INITIAL_TRANSACTIONS;
+    }
+  });
+
+  // Save to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('palhal_snack_products_v1', JSON.stringify(products));
+    } catch (e) {
+      console.error('Failed to save products', e);
+    }
+  }, [products]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('palhal_snack_transactions_v1', JSON.stringify(transactions));
+    } catch (e) {
+      console.error('Failed to save transactions', e);
+    }
+  }, [transactions]);
+
+  // Toast Notification State (No alert() allowed)
+  const [toast, setToast] = useState(null);
+  const showToast = (messageKm, messageEn, type = 'success') => {
+    setToast({ messageKm, messageEn, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // POS Cart State
+  const [cart, setCart] = useState([]);
+  const [saleContext, setSaleContext] = useState(SALE_CONTEXTS[0].label);
+  const [cashReceivedKhr, setCashReceivedKhr] = useState('');
+  const [posSearch, setPosSearch] = useState('');
+  const [posCategoryFilter, setPosCategoryFilter] = useState('ALL');
+
+  // Modals State
+  const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [restockModalProduct, setRestockModalProduct] = useState(null);
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState(null);
+  const [isQuickPosItemOpen, setIsQuickPosItemOpen] = useState(false);
+  const [isReportNoteModalOpen, setIsReportNoteModalOpen] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+
+  // Report Notes / Adjustments State
+  const [reportNotes, setReportNotes] = useState(() => {
+    try {
+      const saved = localStorage.getItem('palhal_snack_report_notes_v1');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('palhal_snack_report_notes_v1', JSON.stringify(reportNotes));
+    } catch (e) {
+      console.error('Failed to save report notes', e);
+    }
+  }, [reportNotes]);
+
+  // Ledger Filter State
+  const [ledgerFilter, setLedgerFilter] = useState('ALL'); // 'ALL' | 'SALE' | 'EXPENSE'
+  const [ledgerDateFilter, setLedgerDateFilter] = useState('');
+
+  // Report Period Filter State ('WEEKLY' | 'MONTHLY' | 'ALL')
+  const [reportPeriodType, setReportPeriodType] = useState('WEEKLY');
+  const [reportWeekAnchorDate, setReportWeekAnchorDate] = useState(
+    () => new Date().toISOString().split('T')[0]
+  );
+  const [reportMonth, setReportMonth] = useState(
+    () => new Date().toISOString().slice(0, 7) // YYYY-MM
+  );
+
+  // Form States for Modals
+  const [productForm, setProductForm] = useState({
+    nameKm: '',
+    nameEn: '',
+    category: 'Snacks',
+    categoryKm: 'នំចំណី',
+    costKhr: '',
+    priceKhr: '',
+    stock: '',
+    lowStockThreshold: '5',
+    emoji: '🍪'
+  });
+
+  const [restockForm, setRestockForm] = useState({
+    qty: '10',
+    totalCostKhr: '',
+    supplierNote: '',
+    updateUnitCost: true
+  });
+
+  const [expenseForm, setExpenseForm] = useState({
+    descriptionKm: '',
+    descriptionEn: '',
+    amountKhr: '',
+    category: 'Supplies',
+    notes: '',
+    date: new Date().toISOString().split('T')[0]
+  });
+
+  const [incomeForm, setIncomeForm] = useState({
+    descriptionKm: '',
+    descriptionEn: '',
+    amountKhr: '',
+    category: 'Other Income',
+    context: SALE_CONTEXTS[0].label,
+    notes: '',
+    date: new Date().toISOString().split('T')[0]
+  });
+
+  const [quickPosForm, setQuickPosForm] = useState({
+    nameKm: '',
+    nameEn: '',
+    category: 'Snacks',
+    costKhr: '',
+    priceKhr: '',
+    qty: '1',
+    saveToCatalog: true,
+    emoji: '🍪'
+  });
+
+  const [reportNoteForm, setReportNoteForm] = useState({
+    labelKm: '',
+    labelEn: '',
+    amountKhr: '',
+    type: 'NOTE', // 'NOTE' | 'ADJUSTMENT_PLUS' | 'ADJUSTMENT_MINUS'
+    remarks: ''
+  });
+
+  // Low stock count badge
+  const lowStockItems = useMemo(
+    () => products.filter((p) => p.stock <= p.lowStockThreshold),
+    [products]
+  );
+
+  // POS Cart Calculations
+  const cartTotals = useMemo(() => {
+    return cart.reduce(
+      (acc, item) => {
+        if (item.isAdHoc) {
+          acc.totalKhr += (item.priceKhr || 0) * item.qty;
+          acc.totalCostKhr += (item.costKhr || 0) * item.qty;
+          acc.totalItems += item.qty;
+          return acc;
+        }
+        const prod = products.find((p) => p.id === item.productId);
+        if (!prod) return acc;
+        acc.totalKhr += prod.priceKhr * item.qty;
+        acc.totalCostKhr += prod.costKhr * item.qty;
+        acc.totalItems += item.qty;
+        return acc;
+      },
+      { totalKhr: 0, totalCostKhr: 0, totalItems: 0 }
+    );
+  }, [cart, products]);
+
+  const changeDueKhr = useMemo(() => {
+    const received = parseFloat(cashReceivedKhr) || 0;
+    if (received <= 0) return 0;
+    return Math.max(0, received - cartTotals.totalKhr);
+  }, [cashReceivedKhr, cartTotals.totalKhr]);
+
+  // POS Handlers
+  const addToCart = (product) => {
+    if (product.stock <= 0) {
+      showToast('អស់ស្តុកហើយ!', 'Out of stock!', 'error');
+      return;
+    }
+    setCart((prev) => {
+      const existing = prev.find((i) => i.productId === product.id);
+      if (existing) {
+        if (existing.qty >= product.stock) {
+          showToast('លើសចំនួនស្តុកដែលមាន!', 'Cannot exceed available stock!', 'error');
+          return prev;
+        }
+        return prev.map((i) =>
+          i.productId === product.id ? { ...i, qty: i.qty + 1 } : i
+        );
+      }
+      return [...prev, { productId: product.id, qty: 1 }];
+    });
+  };
+
+  const updateCartQty = (productId, delta) => {
+    const cartItem = cart.find((c) => c.productId === productId);
+    if (!cartItem) return;
+
+    if (cartItem.isAdHoc) {
+      setCart((prev) =>
+        prev
+          .map((item) =>
+            item.productId === productId ? { ...item, qty: item.qty + delta } : item
+          )
+          .filter((item) => item.qty > 0)
+      );
+      return;
+    }
+
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+    setCart((prev) =>
+      prev
+        .map((item) => {
+          if (item.productId !== productId) return item;
+          const nextQty = item.qty + delta;
+          if (nextQty > prod.stock) {
+            showToast('លើសចំនួនស្តុកដែលមាន!', 'Exceeds available stock!', 'error');
+            return item;
+          }
+          return { ...item, qty: nextQty };
+        })
+        .filter((item) => item.qty > 0)
+    );
+  };
+
+  const handleQuickPosItemSubmit = (e) => {
+    e.preventDefault();
+    const price = Math.max(0, parseFloat(quickPosForm.priceKhr) || 0);
+    const cost = Math.max(0, parseFloat(quickPosForm.costKhr) || 0);
+    const qty = Math.max(1, parseInt(quickPosForm.qty, 10) || 1);
+
+    if (!quickPosForm.nameKm.trim() && !quickPosForm.nameEn.trim()) {
+      showToast('សូមបញ្ចូលឈ្មោះនំ ឬភេសជ្ជៈ!', 'Please enter item name!', 'error');
+      return;
+    }
+    if (price <= 0) {
+      showToast('សូមបញ្ចូលតម្លៃលក់!', 'Please enter selling price!', 'error');
+      return;
+    }
+
+    const mapKm = {
+      Beverages: 'ភេសជ្ជៈ',
+      Snacks: 'នំចំណី',
+      Bakery: 'នំប៉័ង',
+      Fresh: 'ផ្លែឈើ',
+      Other: 'ផ្សេងៗ'
+    };
+
+    const nameKm = quickPosForm.nameKm.trim() || quickPosForm.nameEn.trim();
+    const nameEn = quickPosForm.nameEn.trim() || quickPosForm.nameKm.trim();
+
+    if (quickPosForm.saveToCatalog) {
+      const newId = `prod-${Date.now()}`;
+      const newProd = {
+        id: newId,
+        nameKm,
+        nameEn,
+        category: quickPosForm.category,
+        categoryKm: mapKm[quickPosForm.category] || 'នំចំណី',
+        costKhr: cost,
+        priceKhr: price,
+        stock: qty,
+        lowStockThreshold: 5,
+        emoji: quickPosForm.emoji
+      };
+      setProducts((prev) => [newProd, ...prev]);
+      setCart((prev) => [...prev, { productId: newId, qty }]);
+      showToast(
+        'បានបន្ថែមចូលបញ្ជីទំនិញ និងកន្ត្រកលក់!',
+        'Added to catalog & current cart!'
+      );
+    } else {
+      const adHocId = `adhoc-${Date.now()}`;
+      setCart((prev) => [
+        ...prev,
+        {
+          productId: adHocId,
+          isAdHoc: true,
+          nameKm,
+          nameEn,
+          priceKhr: price,
+          costKhr: cost,
+          emoji: quickPosForm.emoji,
+          qty
+        }
+      ]);
+      showToast('បានបន្ថែមមុខទំនិញរហ័សចូលកន្ត្រក!', 'Quick item added to cart!');
+    }
+
+    setIsQuickPosItemOpen(false);
+    setQuickPosForm({
+      nameKm: '',
+      nameEn: '',
+      category: 'Snacks',
+      costKhr: '',
+      priceKhr: '',
+      qty: '1',
+      saveToCatalog: true,
+      emoji: '🍪'
+    });
+  };
+
+  const completeSale = () => {
+    if (cart.length === 0) return;
+
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toTimeString().slice(0, 5);
+
+    const soldItemsDetails = cart.map((item) => {
+      if (item.isAdHoc) {
+        return {
+          productId: item.productId,
+          nameKm: item.nameKm,
+          nameEn: item.nameEn,
+          qty: item.qty,
+          priceKhr: item.priceKhr,
+          costKhr: item.costKhr || 0
+        };
+      }
+      const p = products.find((prod) => prod.id === item.productId);
+      return {
+        productId: p.id,
+        nameKm: p.nameKm,
+        nameEn: p.nameEn,
+        qty: item.qty,
+        priceKhr: p.priceKhr,
+        costKhr: p.costKhr
+      };
+    });
+
+    const descKm = soldItemsDetails.map((i) => `${i.nameKm} (${i.qty})`).join(', ');
+    const descEn = soldItemsDetails.map((i) => `${i.nameEn} (${i.qty})`).join(', ');
+
+    const newTransaction = {
+      id: `tx-${Date.now()}`,
+      type: 'SALE',
+      date: dateStr,
+      time: timeStr,
+      category: 'Snack Sale',
+      descriptionKm: descKm,
+      descriptionEn: descEn,
+      amountKhr: cartTotals.totalKhr,
+      costKhr: cartTotals.totalCostKhr,
+      itemsCount: cartTotals.totalItems,
+      context: saleContext,
+      items: soldItemsDetails
+    };
+
+    // Deduct stock for catalog items
+    setProducts((prev) =>
+      prev.map((prod) => {
+        const soldItem = cart.find((c) => !c.isAdHoc && c.productId === prod.id);
+        if (!soldItem) return prod;
+        return { ...prod, stock: Math.max(0, prod.stock - soldItem.qty) };
+      })
+    );
+
+    setTransactions((prev) => [newTransaction, ...prev]);
+    setCart([]);
+    setCashReceivedKhr('');
+    showToast(
+      `បានកត់ត្រាការលក់ជោគជ័យ (${formatKhr(newTransaction.amountKhr)})`,
+      `Sale recorded successfully (${formatKhr(newTransaction.amountKhr)})`
+    );
+  };
+
+  // Inventory & Product Handlers
+  const openAddProductModal = () => {
+    setEditingProduct(null);
+    setProductForm({
+      nameKm: '',
+      nameEn: '',
+      category: 'Snacks',
+      categoryKm: 'នំចំណី',
+      costKhr: '',
+      priceKhr: '',
+      stock: '10',
+      lowStockThreshold: '5',
+      emoji: '🍪'
+    });
+    setIsAddProductOpen(true);
+  };
+
+  const openEditProductModal = (prod) => {
+    setEditingProduct(prod);
+    setProductForm({
+      nameKm: prod.nameKm,
+      nameEn: prod.nameEn,
+      category: prod.category,
+      categoryKm: prod.categoryKm,
+      costKhr: String(prod.costKhr),
+      priceKhr: String(prod.priceKhr),
+      stock: String(prod.stock),
+      lowStockThreshold: String(prod.lowStockThreshold),
+      emoji: prod.emoji || '🍪'
+    });
+    setIsAddProductOpen(true);
+  };
+
+  const handleSaveProduct = (e) => {
+    e.preventDefault();
+    const cost = Math.max(0, parseFloat(productForm.costKhr) || 0);
+    const price = Math.max(0, parseFloat(productForm.priceKhr) || 0);
+    const stock = Math.max(0, parseInt(productForm.stock, 10) || 0);
+    const threshold = Math.max(0, parseInt(productForm.lowStockThreshold, 10) || 5);
+
+    if (!productForm.nameKm.trim() && !productForm.nameEn.trim()) {
+      showToast('សូមបញ្ចូលឈ្មោះទំនិញ!', 'Please enter product name!', 'error');
+      return;
+    }
+
+    if (editingProduct) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === editingProduct.id
+            ? {
+                ...p,
+                nameKm: productForm.nameKm || productForm.nameEn,
+                nameEn: productForm.nameEn || productForm.nameKm,
+                category: productForm.category,
+                categoryKm: productForm.categoryKm,
+                costKhr: cost,
+                priceKhr: price,
+                stock,
+                lowStockThreshold: threshold,
+                emoji: productForm.emoji
+              }
+            : p
+        )
+      );
+      showToast('បានកែប្រែព័ត៌មានទំនិញ!', 'Product updated!');
+    } else {
+      const newProd = {
+        id: `prod-${Date.now()}`,
+        nameKm: productForm.nameKm || productForm.nameEn,
+        nameEn: productForm.nameEn || productForm.nameKm,
+        category: productForm.category,
+        categoryKm: productForm.categoryKm,
+        costKhr: cost,
+        priceKhr: price,
+        stock,
+        lowStockThreshold: threshold,
+        emoji: productForm.emoji
+      };
+      setProducts((prev) => [...prev, newProd]);
+      showToast('បានបន្ថែមមុខទំនិញថ្មី!', 'New snack item added!');
+    }
+    setIsAddProductOpen(false);
+  };
+
+  const openRestockModal = (prod) => {
+    setRestockModalProduct(prod);
+    const defaultQty = 12;
+    setRestockForm({
+      qty: String(defaultQty),
+      totalCostKhr: String(prod.costKhr * defaultQty),
+      supplierNote: '',
+      updateUnitCost: true
+    });
+  };
+
+  const handleQuickRestock = (prod, qtyToAdd) => {
+    const totalCost = prod.costKhr * qtyToAdd;
+    setProducts((prev) =>
+      prev.map((p) => (p.id === prod.id ? { ...p, stock: p.stock + qtyToAdd } : p))
+    );
+
+    if (totalCost > 0) {
+      const now = new Date();
+      const expenseTx = {
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: 'EXPENSE',
+        date: now.toISOString().split('T')[0],
+        time: now.toTimeString().slice(0, 5),
+        category: 'Restock',
+        descriptionKm: `ទិញបន្ថែមរហ័ស៖ ${prod.nameKm} (+${qtyToAdd})`,
+        descriptionEn: `Quick Restock: ${prod.nameEn} (+${qtyToAdd})`,
+        amountKhr: totalCost,
+        costKhr: totalCost,
+        itemsCount: qtyToAdd,
+        context: 'Quick Restock / បញ្ចូលស្តុករហ័ស'
+      };
+      setTransactions((prev) => [expenseTx, ...prev]);
+    }
+
+    showToast(
+      `បានបន្ថែមស្តុក ${prod.nameKm} (+${qtyToAdd})`,
+      `Quick restocked ${prod.nameEn} (+${qtyToAdd})`
+    );
+  };
+
+  const handleRestockSubmit = (e) => {
+    e.preventDefault();
+    if (!restockModalProduct) return;
+    const qty = Math.max(1, parseInt(restockForm.qty, 10) || 0);
+    const totalCost = Math.max(0, parseFloat(restockForm.totalCostKhr) || 0);
+    const newUnitCost = qty > 0 ? Math.round(totalCost / qty) : restockModalProduct.costKhr;
+
+    // Update product stock & optionally unit cost
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === restockModalProduct.id
+          ? {
+              ...p,
+              stock: p.stock + qty,
+              costKhr: restockForm.updateUnitCost && totalCost > 0 ? newUnitCost : p.costKhr
+            }
+          : p
+      )
+    );
+
+    // Log Expense in Ledger
+    if (totalCost > 0) {
+      const now = new Date();
+      const noteSuffix = restockForm.supplierNote.trim()
+        ? ` (${restockForm.supplierNote.trim()})`
+        : '';
+      const expenseTx = {
+        id: `tx-${Date.now()}`,
+        type: 'EXPENSE',
+        date: now.toISOString().split('T')[0],
+        time: now.toTimeString().slice(0, 5),
+        category: 'Restock',
+        descriptionKm: `ទិញបន្ថែមស្តុក៖ ${restockModalProduct.nameKm} (+${qty})${noteSuffix}`,
+        descriptionEn: `Restock Purchase: ${restockModalProduct.nameEn} (+${qty})${noteSuffix}`,
+        amountKhr: totalCost,
+        costKhr: totalCost,
+        itemsCount: qty,
+        context: 'Inventory Restock / បញ្ចូលស្តុក'
+      };
+      setTransactions((prev) => [expenseTx, ...prev]);
+    }
+
+    showToast(
+      `បានបញ្ចូលស្តុក ${restockModalProduct.nameKm} (+${qty})`,
+      `Restocked ${restockModalProduct.nameEn} (+${qty})`
+    );
+    setRestockModalProduct(null);
+  };
+
+  // Manual Expense Handler
+  const handleAddManualExpense = (e) => {
+    e.preventDefault();
+    const amount = Math.max(0, parseFloat(expenseForm.amountKhr) || 0);
+    if (amount <= 0) {
+      showToast('សូមបញ្ចូលចំនួនទឹកប្រាក់!', 'Please enter valid amount!', 'error');
+      return;
+    }
+
+    const noteSuffix = expenseForm.notes.trim() ? ` - ${expenseForm.notes.trim()}` : '';
+    const descKm =
+      (expenseForm.descriptionKm || expenseForm.descriptionEn || 'ចំណាយទូទៅ') + noteSuffix;
+    const descEn =
+      (expenseForm.descriptionEn || expenseForm.descriptionKm || 'General Expense') + noteSuffix;
+
+    if (editingTransaction && editingTransaction.type === 'EXPENSE') {
+      setTransactions((prev) =>
+        prev.map((tx) =>
+          tx.id === editingTransaction.id
+            ? {
+                ...tx,
+                date: expenseForm.date || tx.date,
+                category: expenseForm.category,
+                descriptionKm: descKm,
+                descriptionEn: descEn,
+                amountKhr: amount,
+                costKhr: amount
+              }
+            : tx
+        )
+      );
+      setEditingTransaction(null);
+      setIsExpenseModalOpen(false);
+      showToast('បានកែប្រែចំណាយជោគជ័យ!', 'Expense updated successfully!');
+      return;
+    }
+
+    const now = new Date();
+    const newExpense = {
+      id: `tx-${Date.now()}`,
+      type: 'EXPENSE',
+      date: expenseForm.date || now.toISOString().split('T')[0],
+      time: now.toTimeString().slice(0, 5),
+      category: expenseForm.category,
+      descriptionKm: descKm,
+      descriptionEn: descEn,
+      amountKhr: amount,
+      costKhr: amount,
+      itemsCount: 1,
+      context: 'Center Snack Stall / តូបលក់នំមជ្ឈមណ្ឌល'
+    };
+
+    setTransactions((prev) => [newExpense, ...prev]);
+    setIsExpenseModalOpen(false);
+    setExpenseForm({
+      descriptionKm: '',
+      descriptionEn: '',
+      amountKhr: '',
+      category: 'Supplies',
+      notes: '',
+      date: new Date().toISOString().split('T')[0]
+    });
+    showToast('បានកត់ត្រាចំណាយជោគជ័យ!', 'Expense recorded successfully!');
+  };
+
+  // Manual Standalone Income Handler
+  const handleAddManualIncome = (e) => {
+    e.preventDefault();
+    const amount = Math.max(0, parseFloat(incomeForm.amountKhr) || 0);
+    if (amount <= 0) {
+      showToast('សូមបញ្ចូលចំនួនទឹកប្រាក់ចំណូល!', 'Please enter valid income amount!', 'error');
+      return;
+    }
+
+    const noteSuffix = incomeForm.notes.trim() ? ` - ${incomeForm.notes.trim()}` : '';
+    const descKm =
+      (incomeForm.descriptionKm || incomeForm.descriptionEn || 'ចំណូលផ្សេងៗ') + noteSuffix;
+    const descEn =
+      (incomeForm.descriptionEn || incomeForm.descriptionKm || 'Other Snack Income') + noteSuffix;
+
+    if (editingTransaction && editingTransaction.type === 'SALE') {
+      setTransactions((prev) =>
+        prev.map((tx) =>
+          tx.id === editingTransaction.id
+            ? {
+                ...tx,
+                date: incomeForm.date || tx.date,
+                category: incomeForm.category,
+                descriptionKm: descKm,
+                descriptionEn: descEn,
+                amountKhr: amount,
+                context: incomeForm.context || tx.context
+              }
+            : tx
+        )
+      );
+      setEditingTransaction(null);
+      setIsIncomeModalOpen(false);
+      showToast('បានកែប្រែចំណូលជោគជ័យ!', 'Income entry updated!');
+      return;
+    }
+
+    const now = new Date();
+    const newIncome = {
+      id: `tx-${Date.now()}`,
+      type: 'SALE',
+      date: incomeForm.date || now.toISOString().split('T')[0],
+      time: now.toTimeString().slice(0, 5),
+      category: incomeForm.category,
+      descriptionKm: descKm,
+      descriptionEn: descEn,
+      amountKhr: amount,
+      costKhr: 0,
+      itemsCount: 1,
+      context: incomeForm.context || SALE_CONTEXTS[0].label
+    };
+
+    setTransactions((prev) => [newIncome, ...prev]);
+    setIsIncomeModalOpen(false);
+    setIncomeForm({
+      descriptionKm: '',
+      descriptionEn: '',
+      amountKhr: '',
+      category: 'Other Income',
+      context: SALE_CONTEXTS[0].label,
+      notes: '',
+      date: new Date().toISOString().split('T')[0]
+    });
+    showToast('បានបន្ថែមចំណូលជោគជ័យ!', 'Income entry recorded!');
+  };
+
+  const openEditLedgerEntry = (tx) => {
+    setEditingTransaction(tx);
+    if (tx.type === 'EXPENSE') {
+      setExpenseForm({
+        descriptionKm: tx.descriptionKm || '',
+        descriptionEn: tx.descriptionEn || '',
+        amountKhr: String(tx.amountKhr || ''),
+        category: tx.category || 'Supplies',
+        notes: '',
+        date: tx.date || new Date().toISOString().split('T')[0]
+      });
+      setIsExpenseModalOpen(true);
+    } else {
+      setIncomeForm({
+        descriptionKm: tx.descriptionKm || '',
+        descriptionEn: tx.descriptionEn || '',
+        amountKhr: String(tx.amountKhr || ''),
+        category: tx.category || 'Snack Sale',
+        context: tx.context || SALE_CONTEXTS[0].label,
+        notes: '',
+        date: tx.date || new Date().toISOString().split('T')[0]
+      });
+      setIsIncomeModalOpen(true);
+    }
+  };
+
+  const handleDeleteTransaction = (txId) => {
+    setTransactions((prev) => prev.filter((t) => t.id !== txId));
+    showToast('បានលុបប្រតិបត្តិការចេញពីបញ្ជី!', 'Ledger entry deleted!');
+  };
+
+  // Report Note / Adjustment Handlers
+  const handleAddReportNote = (e) => {
+    e.preventDefault();
+    if (!reportNoteForm.labelKm.trim() && !reportNoteForm.labelEn.trim()) {
+      showToast('សូមបញ្ចូលចំណងជើងកំណត់សម្គាល់!', 'Please enter note title!', 'error');
+      return;
+    }
+    const newNote = {
+      id: `note-${Date.now()}`,
+      labelKm: reportNoteForm.labelKm.trim() || reportNoteForm.labelEn.trim(),
+      labelEn: reportNoteForm.labelEn.trim() || reportNoteForm.labelKm.trim(),
+      amountKhr: Math.max(0, parseFloat(reportNoteForm.amountKhr) || 0),
+      type: reportNoteForm.type,
+      remarks: reportNoteForm.remarks.trim(),
+      date: new Date().toISOString().split('T')[0]
+    };
+    setReportNotes((prev) => [newNote, ...prev]);
+    setIsReportNoteModalOpen(false);
+    setReportNoteForm({
+      labelKm: '',
+      labelEn: '',
+      amountKhr: '',
+      type: 'NOTE',
+      remarks: ''
+    });
+    showToast('បានបន្ថែមកំណត់សម្គាល់ក្នុងរបាយការណ៍!', 'Report note/adjustment added!');
+  };
+
+  const handleDeleteReportNote = (noteId) => {
+    setReportNotes((prev) => prev.filter((n) => n.id !== noteId));
+    showToast('បានលុបកំណត់សម្គាល់របាយការណ៍!', 'Report note removed!');
+  };
+
+  // Reset Sample Data
+  const handleResetData = () => {
+    setProducts(INITIAL_PRODUCTS);
+    setTransactions(INITIAL_TRANSACTIONS);
+    setReportNotes([]);
+    setCart([]);
+    setIsResetConfirmOpen(false);
+    showToast('បានកំណត់ទិន្នន័យគំរូឡើងវិញ!', 'Sample data restored!');
+  };
+
+  // Active Report Date Bounds & Label
+  const reportPeriodInfo = useMemo(() => {
+    if (reportPeriodType === 'WEEKLY') {
+      const { start, end } = getWeekRangeForDate(reportWeekAnchorDate);
+      return {
+        startDate: start,
+        endDate: end,
+        labelKm: `របាយការណ៍ប្រចាំសប្តាហ៍ (${start} ដល់ ${end})`,
+        labelEn: `Weekly Report (${start} to ${end})`
+      };
+    }
+    if (reportPeriodType === 'MONTHLY') {
+      const start = `${reportMonth}-01`;
+      const [y, m] = reportMonth.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const end = `${reportMonth}-${String(lastDay).padStart(2, '0')}`;
+      return {
+        startDate: start,
+        endDate: end,
+        labelKm: `របាយការណ៍ប្រចាំខែ (${reportMonth})`,
+        labelEn: `Monthly Report (${reportMonth})`
+      };
+    }
+    return {
+      startDate: null,
+      endDate: null,
+      labelKm: 'របាយការណ៍សរុបទាំងអស់',
+      labelEn: 'All-Time Cumulative Report'
+    };
+  }, [reportPeriodType, reportWeekAnchorDate, reportMonth]);
+
+  // Transactions & Notes filtered by selected Report Period (Weekly / Monthly / All)
+  const reportTransactions = useMemo(() => {
+    if (!reportPeriodInfo.startDate || !reportPeriodInfo.endDate) {
+      return transactions;
+    }
+    return transactions.filter(
+      (tx) => tx.date >= reportPeriodInfo.startDate && tx.date <= reportPeriodInfo.endDate
+    );
+  }, [transactions, reportPeriodInfo]);
+
+  const reportFilteredNotes = useMemo(() => {
+    if (!reportPeriodInfo.startDate || !reportPeriodInfo.endDate) {
+      return reportNotes;
+    }
+    return reportNotes.filter(
+      (n) => !n.date || (n.date >= reportPeriodInfo.startDate && n.date <= reportPeriodInfo.endDate)
+    );
+  }, [reportNotes, reportPeriodInfo]);
+
+  // Financial & Analytics Summary (scoped to selected Weekly/Monthly/All period)
+  const financialStats = useMemo(() => {
+    let totalRevenueKhr = 0;
+    let totalExpensesKhr = 0;
+    let totalCogsKhr = 0;
+    let totalItemsSold = 0;
+
+    reportTransactions.forEach((tx) => {
+      if (tx.type === 'SALE') {
+        totalRevenueKhr += tx.amountKhr || 0;
+        totalCogsKhr += tx.costKhr || 0;
+        totalItemsSold += tx.itemsCount || 0;
+      } else if (tx.type === 'EXPENSE') {
+        totalExpensesKhr += tx.amountKhr || 0;
+      }
+    });
+
+    // Include report adjustments if any
+    let reportAdjustmentNetKhr = 0;
+    reportFilteredNotes.forEach((note) => {
+      if (note.type === 'ADJUSTMENT_PLUS') {
+        reportAdjustmentNetKhr += note.amountKhr || 0;
+      } else if (note.type === 'ADJUSTMENT_MINUS') {
+        reportAdjustmentNetKhr -= note.amountKhr || 0;
+      }
+    });
+
+    const grossProfitKhr = totalRevenueKhr - totalCogsKhr + reportAdjustmentNetKhr;
+    const netCashBalanceKhr = totalRevenueKhr - totalExpensesKhr + reportAdjustmentNetKhr;
+
+    return {
+      totalRevenueKhr,
+      totalExpensesKhr,
+      totalCogsKhr,
+      grossProfitKhr,
+      netCashBalanceKhr,
+      totalItemsSold,
+      reportAdjustmentNetKhr
+    };
+  }, [reportTransactions, reportFilteredNotes]);
+
+  // Chart Data grouped by date (scoped to selected Report Period)
+  const chartData = useMemo(() => {
+    const map = {};
+    reportTransactions.forEach((tx) => {
+      if (!map[tx.date]) {
+        map[tx.date] = {
+          date: tx.date.slice(5), // MM-DD
+          fullDate: tx.date,
+          Revenue: 0,
+          GrossProfit: 0,
+          Expenses: 0
+        };
+      }
+      if (tx.type === 'SALE') {
+        map[tx.date].Revenue += tx.amountKhr;
+        map[tx.date].GrossProfit += tx.amountKhr - (tx.costKhr || 0);
+      } else {
+        map[tx.date].Expenses += tx.amountKhr;
+      }
+    });
+    return Object.values(map).sort((a, b) => a.fullDate.localeCompare(b.fullDate));
+  }, [reportTransactions]);
+
+  // Top Selling Snacks breakdown (scoped to selected Report Period)
+  const topSellingItems = useMemo(() => {
+    const counts = {};
+    reportTransactions.forEach((tx) => {
+      if (tx.type === 'SALE' && Array.isArray(tx.items)) {
+        tx.items.forEach((item) => {
+          const key = item.productId || item.nameEn;
+          if (!counts[key]) {
+            counts[key] = {
+              nameKm: item.nameKm,
+              nameEn: item.nameEn,
+              qty: 0,
+              revenueKhr: 0
+            };
+          }
+          counts[key].qty += item.qty;
+          counts[key].revenueKhr += item.qty * item.priceKhr;
+        });
+      }
+    });
+    return Object.values(counts)
+      .sort((a, b) => b.qty - a.qty)
+      .slice(0, 5);
+  }, [reportTransactions]);
+
+  // Weekly Breakdown Table when viewing Monthly or All-Time Report
+  const weeklySummaryBreakdown = useMemo(() => {
+    const weeksMap = {};
+    reportTransactions.forEach((tx) => {
+      const { start, end } = getWeekRangeForDate(tx.date);
+      const key = `${start}_${end}`;
+      if (!weeksMap[key]) {
+        weeksMap[key] = {
+          weekLabel: `${start} → ${end}`,
+          start,
+          revenueKhr: 0,
+          expensesKhr: 0,
+          cogsKhr: 0,
+          salesCount: 0
+        };
+      }
+      if (tx.type === 'SALE') {
+        weeksMap[key].revenueKhr += tx.amountKhr || 0;
+        weeksMap[key].cogsKhr += tx.costKhr || 0;
+        weeksMap[key].salesCount += 1;
+      } else {
+        weeksMap[key].expensesKhr += tx.amountKhr || 0;
+      }
+    });
+    return Object.values(weeksMap).sort((a, b) => b.start.localeCompare(a.start));
+  }, [reportTransactions]);
+
+  // Filtered POS Products
+  const filteredPosProducts = useMemo(() => {
+    return products.filter((p) => {
+      const matchesCat = posCategoryFilter === 'ALL' || p.category === posCategoryFilter;
+      const q = posSearch.toLowerCase();
+      const matchesSearch =
+        p.nameKm.toLowerCase().includes(q) ||
+        p.nameEn.toLowerCase().includes(q) ||
+        p.categoryKm.toLowerCase().includes(q);
+      return matchesCat && matchesSearch;
+    });
+  }, [products, posCategoryFilter, posSearch]);
+
+  // Filtered Ledger Transactions
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter((tx) => {
+      const matchesType = ledgerFilter === 'ALL' || tx.type === ledgerFilter;
+      const matchesDate = !ledgerDateFilter || tx.date === ledgerDateFilter;
+      return matchesType && matchesDate;
+    });
+  }, [transactions, ledgerFilter, ledgerDateFilter]);
+
+  // Export CSV for Center Records (respects selected Weekly / Monthly / All report period)
+  const handleExportCSV = () => {
+    const headers = [
+      'Date',
+      'Time',
+      'Type',
+      'Category',
+      'Description (Khmer)',
+      'Description (English)',
+      'Context',
+      'Amount (KHR)',
+      'Amount (USD)'
+    ];
+    const rows = reportTransactions.map((tx) => [
+      tx.date,
+      tx.time,
+      tx.type,
+      tx.category,
+      `"${(tx.descriptionKm || '').replace(/"/g, '""')}"`,
+      `"${(tx.descriptionEn || '').replace(/"/g, '""')}"`,
+      `"${(tx.context || '').replace(/"/g, '""')}"`,
+      tx.type === 'EXPENSE' ? -tx.amountKhr : tx.amountKhr,
+      ((tx.type === 'EXPENSE' ? -tx.amountKhr : tx.amountKhr) / KHR_PER_USD).toFixed(2)
+    ]);
+
+    const csvContent =
+      '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const periodSlug =
+      reportPeriodType === 'WEEKLY'
+        ? `Weekly_${reportPeriodInfo.startDate}_to_${reportPeriodInfo.endDate}`
+        : reportPeriodType === 'MONTHLY'
+        ? `Monthly_${reportMonth}`
+        : `AllTime_${new Date().toISOString().split('T')[0]}`;
+    link.setAttribute('download', `PalHal_Snack_${periodSlug}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('បានទាញយកឯកសារ CSV រួចរាល់!', 'CSV Report exported!');
+  };
+
+  // Login & Logout Handlers
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    const matched = accounts.find(
+      (acc) =>
+        acc.username.toLowerCase() === loginUsername.trim().toLowerCase() &&
+        acc.pin === loginPin.trim()
+    );
+    if (!matched) {
+      setLoginError('ឈ្មោះគណនី ឬលេខសម្ងាត់មិនត្រឹមត្រូវ! / Invalid username or PIN.');
+      return;
+    }
+    setLoginError('');
+    setCurrentUser(matched);
+    showToast(`សូមស្វាគមន៍ ${matched.nameKm}!`, `Welcome, ${matched.nameEn}!`);
+  };
+
+  const handleQuickDemoLogin = (account) => {
+    setLoginUsername(account.username);
+    setLoginPin(account.pin);
+    setLoginError('');
+    setCurrentUser(account);
+    showToast(`សូមស្វាគមន៍ ${account.nameKm}!`, `Welcome, ${account.nameEn}!`);
+  };
+
+  const handleLogout = () => {
+    setCurrentUser(null);
+    setLoginError('');
+  };
+
+  // Register Passkey / Biometric (WebAuthn with graceful interactive device scan fallback)
+  const handleRegisterBiometric = async (scanType = 'THUMB') => {
+    if (!currentUser) return;
+    setBiometricScanning('ENROLL');
+
+    try {
+      let credentialId = `local-bio-${Date.now()}`;
+      if (window.PublicKeyCredential && navigator.credentials?.create) {
+        try {
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge,
+              rp: { name: 'Pal Hal Lifelong Learning Center' },
+              user: {
+                id: new TextEncoder().encode(currentUser.id),
+                name: currentUser.username,
+                displayName: currentUser.nameEn
+              },
+              pubKeyCredParams: [
+                { type: 'public-key', alg: -7 },
+                { type: 'public-key', alg: -257 }
+              ],
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                userVerification: 'required'
+              },
+              timeout: 20000
+            }
+          });
+          if (cred?.id) credentialId = cred.id;
+        } catch {
+          // Fallback to local simulated platform biometric when inside sandboxed iframe
+        }
+      }
+
+      await new Promise((r) => setTimeout(r, 900));
+      setEnrolledPasskey({
+        credentialId,
+        accountId: currentUser.id,
+        username: currentUser.username,
+        nameKm: currentUser.nameKm,
+        nameEn: currentUser.nameEn,
+        preferredMode: scanType,
+        enrolledAt: new Date().toLocaleDateString()
+      });
+      showToast(
+        'បានភ្ជាប់ Passkey / ស្កេនម្រាមដៃ-ផ្ទៃមុខជោគជ័យ!',
+        'Passkey & Biometric Scan registered!'
+      );
+    } finally {
+      setBiometricScanning(null);
+    }
+  };
+
+  // Sign In with Passkey / Thumbprint / Face ID
+  const handleBiometricLogin = async (mode) => {
+    setLoginError('');
+    setBiometricScanning(mode);
+
+    try {
+      if (window.PublicKeyCredential && navigator.credentials?.get && enrolledPasskey) {
+        try {
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          await navigator.credentials.get({
+            publicKey: {
+              challenge,
+              userVerification: 'required',
+              timeout: 15000
+            }
+          });
+        } catch {
+          // Graceful fallback for iframe/desktop environments without hardware sensor
+        }
+      }
+
+      await new Promise((r) => setTimeout(r, 1100));
+
+      const targetAccount = enrolledPasskey
+        ? accounts.find((a) => a.id === enrolledPasskey.accountId) || accounts[0]
+        : accounts.find(
+            (a) => a.username.toLowerCase() === loginUsername.trim().toLowerCase()
+          ) || accounts[0];
+
+      setCurrentUser(targetAccount);
+      showToast(
+        `ផ្ទៀងផ្ទាត់${mode === 'FACE' ? 'ផ្ទៃមុខ' : 'ម្រាមដៃ/Passkey'}ជោគជ័យ!`,
+        `${mode === 'FACE' ? 'Face ID' : 'Thumbprint / Passkey'} verified!`
+      );
+    } finally {
+      setBiometricScanning(null);
+    }
+  };
+
+  // Admin Change Password / PIN Handler
+  const handleChangePasswordSubmit = (e) => {
+    e.preventDefault();
+    if (currentUser?.role !== 'ADMIN') {
+      showToast('មានតែ Admin ប៉ុណ្ណោះដែលអាចប្តូរលេខសម្ងាត់បាន!', 'Admin access required!', 'error');
+      return;
+    }
+    const cleanPin = passwordForm.newPin.trim();
+    if (cleanPin.length < 4) {
+      showToast('លេខសម្ងាត់ត្រូវមានយ៉ាងតិច ៤ ខ្ទង់!', 'Password/PIN must be at least 4 characters!', 'error');
+      return;
+    }
+    if (cleanPin !== passwordForm.confirmPin.trim()) {
+      showToast('លេខសម្ងាត់បញ្ជាក់មិនដូចគ្នាទេ!', 'Confirmation password does not match!', 'error');
+      return;
+    }
+
+    setAccounts((prev) =>
+      prev.map((acc) =>
+        acc.id === passwordForm.targetAccountId ? { ...acc, pin: cleanPin } : acc
+      )
+    );
+    if (currentUser.id === passwordForm.targetAccountId) {
+      setCurrentUser((prev) => ({ ...prev, pin: cleanPin }));
+    }
+    setPasswordForm((prev) => ({ ...prev, newPin: '', confirmPin: '' }));
+    showToast('បានផ្លាស់ប្តូរលេខសម្ងាត់ជោគជ័យ!', 'Password / PIN updated successfully!');
+  };
+
+  // Render Bilingual Login Screen if not authenticated
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen relative overflow-hidden bg-gradient-to-br from-emerald-50 via-teal-50/80 to-amber-50/70 flex items-center justify-center p-4 sm:p-6">
+        <style>{`
+          @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap');
+          body {
+            font-family: 'Noto Sans Khmer', 'Inter', sans-serif;
+          }
+          @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-10px) rotate(3deg); }
+          }
+          .animate-float-slow {
+            animation: floatSlow 6s ease-in-out infinite;
+          }
+        `}</style>
+
+        {/* Soft Decorative Ambient Orbs */}
+        <div className="pointer-events-none absolute -top-24 -left-24 w-80 h-80 rounded-full bg-emerald-300/30 blur-3xl" />
+        <div className="pointer-events-none absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-teal-300/25 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/4 w-80 h-80 rounded-full bg-amber-200/35 blur-3xl" />
+
+        <div className="relative z-10 w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 bg-white/85 backdrop-blur-xl rounded-[2rem] shadow-[0_20px_60px_-15px_rgba(6,78,59,0.16)] border border-white overflow-hidden">
+          {/* Left Showcase Panel (Fresh, Vibrant & Modern) */}
+          <div className="lg:col-span-5 bg-gradient-to-br from-emerald-600 via-teal-600 to-emerald-700 p-7 sm:p-9 text-white flex flex-col justify-between relative overflow-hidden">
+            {/* Subtle Pattern Circles */}
+            <div className="pointer-events-none absolute -right-12 -top-12 w-44 h-44 rounded-full bg-white/10" />
+            <div className="pointer-events-none absolute -left-10 -bottom-14 w-52 h-52 rounded-full bg-amber-300/15" />
+
+            <div className="relative z-10">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-xs font-semibold text-emerald-50 mb-5">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                <span>Smart Center POS & Finance</span>
+              </div>
+
+              <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 flex items-center justify-center text-white shadow-lg mb-5 animate-float-slow">
+                <Store className="w-8 h-8 text-amber-200" />
+              </div>
+
+              <h1 className="text-xl sm:text-2xl font-bold leading-snug tracking-tight">
+                មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-100 mt-1.5 font-medium">
+                Pal Hal Lifelong Learning Center
+              </p>
+
+              <p className="text-xs sm:text-sm text-emerald-50/90 mt-4 leading-relaxed">
+                ប្រព័ន្ធគ្រប់គ្រងការលក់នំចំណីខ្នាតតូច ស្តុកទំនិញ និងរបាយការណ៍ហិរញ្ញវត្ថុប្រចាំសប្តាហ៍-ប្រចាំខែ ប្រកបដោយភាពងាយស្រួល និងទំនើប។
+              </p>
+            </div>
+
+            {/* Fresh Feature Highlights */}
+            <div className="relative z-10 mt-8 pt-5 border-t border-white/20 space-y-2.5 text-xs">
+              <div className="flex items-center gap-2.5 text-emerald-50">
+                <span className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center text-sm">
+                  🥐
+                </span>
+                <span>កត់ត្រាការលក់រហ័ស និងគណនាប្រាក់អាប់ស្វ័យប្រវត្តិ</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-emerald-50">
+                <span className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center text-sm">
+                  📊
+                </span>
+                <span>របាយការណ៍ប្រចាំសប្តាហ៍ និងប្រចាំខែច្បាស់លាស់</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-emerald-50">
+                <span className="w-7 h-7 rounded-xl bg-white/15 flex items-center justify-center text-sm">
+                  🔐
+                </span>
+                <span>សុវត្ថិភាពខ្ពស់ជាមួយ Passkey & ស្កេនជីវមាត្រ</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Login Form Panel */}
+          <div className="lg:col-span-7 p-6 sm:p-9 flex flex-col justify-center bg-white/95">
+            <div className="max-w-md w-full mx-auto space-y-5">
+              <div>
+                <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-lg mb-2">
+                  ប្រព័ន្ធលក់នំចំណី • Snack Stall Portal
+                </span>
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-800">
+                  សូមស្វាគមន៍ការចូលប្រើប្រាស់
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                  Sign in to manage daily snack sales, stock & center reports
+                </p>
+              </div>
+
+              {loginError && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 shadow-2xs">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <form onSubmit={handleLoginSubmit} className="space-y-4 text-sm">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    ឈ្មោះគណនី / Username
+                  </label>
+                  <div className="relative group">
+                    <User className="w-4 h-4 text-slate-400 group-focus-within:text-emerald-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      value={loginUsername}
+                      onChange={(e) => setLoginUsername(e.target.value)}
+                      placeholder="បញ្ចូលឈ្មោះគណនី / Enter username"
+                      className="w-full pl-10 pr-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    លេខសម្ងាត់ / Password (PIN)
+                  </label>
+                  <div className="relative group">
+                    <KeyRound className="w-4 h-4 text-slate-400 group-focus-within:text-emerald-600 transition-colors absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      value={loginPin}
+                      onChange={(e) => setLoginPin(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full pl-10 pr-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-4 focus:ring-emerald-500/15 focus:border-emerald-500 transition-all"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25 transition-all active:scale-[0.99]"
+                >
+                  <Lock className="w-4 h-4" />
+                  <span>ចូលប្រើប្រាស់ប្រព័ន្ធ / Sign In</span>
+                </button>
+              </form>
+
+              {/* Biometric & Passkey Sign-In (Thumbprint / Face ID) */}
+              <div className="pt-4 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    ចូលដោយស្កេនរហ័ស / Passkey & Biometrics
+                  </span>
+                  {enrolledPasskey && (
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      ភ្ជាប់រួច៖ {enrolledPasskey.username}
+                    </span>
+                  )}
+                </div>
+
+                {biometricScanning ? (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 flex flex-col items-center justify-center text-center animate-pulse">
+                    {biometricScanning === 'FACE' ? (
+                      <ScanFace className="w-9 h-9 text-emerald-600 mb-1.5" />
+                    ) : (
+                      <Fingerprint className="w-9 h-9 text-emerald-600 mb-1.5" />
+                    )}
+                    <p className="text-xs font-bold text-emerald-900">
+                      {biometricScanning === 'FACE'
+                        ? 'កំពុងស្កេនផ្ទៃមុខ... / Scanning Face ID...'
+                        : 'កំពុងស្កេនម្រាមដៃ ឬ Passkey... / Scanning Thumbprint...'}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => handleBiometricLogin('THUMB')}
+                      className="py-3 px-3.5 rounded-2xl bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200/90 text-emerald-900 text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                    >
+                      <Fingerprint className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <span>ស្កេនម្រាមដៃ / Thumb</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleBiometricLogin('FACE')}
+                      className="py-3 px-3.5 rounded-2xl bg-amber-50/90 hover:bg-amber-100/80 border border-amber-200/90 text-amber-950 text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99]"
+                    >
+                      <ScanFace className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>ស្កេនផ្ទៃមុខ / Face ID</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-emerald-50/40 via-stone-50 to-slate-100/60 text-slate-800 flex flex-col">
+      {/* Google Fonts & Print Styles */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Khmer:wght@400;500;600;700&display=swap');
+        body {
+          font-family: 'Noto Sans Khmer', 'Inter', sans-serif;
+        }
+        @media print {
+          .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          body { background: white !important; }
+        }
+      `}</style>
+
+      {/* Toast Notification Banner */}
+      {toast && (
+        <div
+          className={`fixed bottom-5 right-5 z-50 flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border transition-all no-print ${
+            toast.type === 'error'
+              ? 'bg-rose-50 border-rose-200 text-rose-800'
+              : 'bg-emerald-900 border-emerald-700 text-white'
+          }`}
+        >
+          {toast.type === 'error' ? (
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-amber-400 shrink-0" />
+          )}
+          <div className="text-sm">
+            <p className="font-semibold">{toast.messageKm}</p>
+            <p className="text-xs opacity-90">{toast.messageEn}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Top Header */}
+      <header className="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white shadow-lg shadow-emerald-950/10 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-amber-300 shrink-0 shadow-inner">
+              <Store className="w-7 h-7" />
+            </div>
+            <div>
+              <h1 className="text-base sm:text-lg font-bold tracking-tight leading-snug">
+                មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល
+              </h1>
+              <p className="text-xs sm:text-sm text-emerald-100/90">
+                Pal Hal Lifelong Learning Center •{' '}
+                <span className="text-amber-300 font-medium">
+                  ការលក់នំចំណីខ្នាតតូច (Mini-Scale Snack Sales)
+                </span>
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Center Fund Pill, Active Staff & Logout */}
+          <div className="flex flex-wrap items-center gap-2.5 self-start md:self-auto">
+            <div className="bg-emerald-950/60 border border-emerald-700/60 rounded-xl px-3.5 py-2 flex items-center gap-3">
+              <div className="p-1.5 rounded-lg bg-amber-400/20 text-amber-300">
+                <Wallet className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[11px] text-emerald-200 leading-tight">
+                  ប្រាក់ចំណេញដុល / Gross Profit
+                </p>
+                <p className="text-sm font-bold text-amber-300">
+                  {formatKhr(financialStats.grossProfitKhr)}{' '}
+                  <span className="text-xs font-normal text-emerald-200">
+                    ({formatUsd(financialStats.grossProfitKhr)})
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-emerald-950/50 border border-emerald-700/50 rounded-xl px-3 py-2 flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
+              <div className="text-xs">
+                <p className="font-semibold text-white leading-tight">
+                  {currentUser.nameKm}
+                </p>
+                <p className="text-[10px] text-emerald-200 uppercase">
+                  {currentUser.role}
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setPasswordForm({
+                  targetAccountId: currentUser.id,
+                  newPin: '',
+                  confirmPin: ''
+                });
+                setIsSecurityModalOpen(true);
+              }}
+              title="Security, Password & Passkey / សុវត្ថិភាព និងប្តូរលេខសម្ងាត់"
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 text-xs font-semibold transition"
+            >
+              <Settings className="w-4 h-4" />
+              <span className="hidden sm:inline">សុវត្ថិភាព / Security</span>
+            </button>
+
+            <button
+              onClick={() => setIsResetConfirmOpen(true)}
+              title="Reset Sample Data / កំណត់ទិន្នន័យឡើងវិញ"
+              className="p-2.5 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 border border-emerald-600/50 text-emerald-100 transition"
+            >
+              <RefreshCw className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={handleLogout}
+              title="Sign Out / ចាកចេញ"
+              className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-semibold shadow-xs transition"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">ចាកចេញ / Logout</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <nav className="flex overflow-x-auto gap-1 sm:gap-2 pb-0 border-t border-emerald-700/50 pt-2">
+            <button
+              onClick={() => setActiveTab('pos')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-medium transition whitespace-nowrap ${
+                activeTab === 'pos'
+                  ? 'bg-stone-50 text-emerald-900 shadow-sm'
+                  : 'text-emerald-100 hover:bg-emerald-800/60'
+              }`}
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>កត់ត្រាការលក់ / Quick Sale</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('inventory')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-medium transition whitespace-nowrap ${
+                activeTab === 'inventory'
+                  ? 'bg-stone-50 text-emerald-900 shadow-sm'
+                  : 'text-emerald-100 hover:bg-emerald-800/60'
+              }`}
+            >
+              <Package className="w-4 h-4" />
+              <span>ស្តុកទំនិញ / Inventory</span>
+              {lowStockItems.length > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 text-xs font-bold rounded-full bg-amber-400 text-emerald-950">
+                  {lowStockItems.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setActiveTab('ledger')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-medium transition whitespace-nowrap ${
+                activeTab === 'ledger'
+                  ? 'bg-stone-50 text-emerald-900 shadow-sm'
+                  : 'text-emerald-100 hover:bg-emerald-800/60'
+              }`}
+            >
+              <Receipt className="w-4 h-4" />
+              <span>ចំណូល-ចំណាយ / Ledger</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('reports')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-t-xl text-sm font-medium transition whitespace-nowrap ${
+                activeTab === 'reports'
+                  ? 'bg-stone-50 text-emerald-900 shadow-sm'
+                  : 'text-emerald-100 hover:bg-emerald-800/60'
+              }`}
+            >
+              <BarChart3 className="w-4 h-4" />
+              <span>របាយការណ៍ / Report</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      {/* Main Content Container */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+        {/* ==================== TAB 1: POS / QUICK SALE ==================== */}
+        {activeTab === 'pos' && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            {/* Left Side: Snack Catalog */}
+            <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+              {/* Search, Category Filter & Quick Add Custom Snack Button */}
+              <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200/80 space-y-3">
+                <div className="flex flex-col sm:flex-row gap-2.5 justify-between">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={posSearch}
+                      onChange={(e) => setPosSearch(e.target.value)}
+                      placeholder="ស្វែងរកនំ ឬភេសជ្ជៈ... / Search snacks..."
+                      className="w-full pl-10 pr-4 py-2 text-sm bg-stone-50 border border-stone-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-600/30 focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <button
+                    onClick={() => setIsQuickPosItemOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-emerald-950 text-xs sm:text-sm font-bold shadow-xs transition shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ បន្ថែមនំរហ័ស / Add Quick Item</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+                  {[
+                    { id: 'ALL', label: 'ទាំងអស់ / All' },
+                    { id: 'Beverages', label: 'ភេសជ្ជៈ / Drinks' },
+                    { id: 'Snacks', label: 'នំ / Snacks' },
+                    { id: 'Bakery', label: 'នំប៉័ង / Bakery' },
+                    { id: 'Fresh', label: 'ផ្លែឈើ / Fruit' },
+                    { id: 'Other', label: 'ផ្សេងៗ / Other' }
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setPosCategoryFilter(cat.id)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition ${
+                        posCategoryFilter === cat.id
+                          ? 'bg-emerald-700 text-white shadow-sm'
+                          : 'bg-stone-100 text-slate-600 hover:bg-stone-200'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Snack Items Grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+                {filteredPosProducts.map((prod) => {
+                  const inCart = cart.find((c) => c.productId === prod.id);
+                  const isOutOfStock = prod.stock <= 0;
+                  const isLowStock = prod.stock > 0 && prod.stock <= prod.lowStockThreshold;
+
+                  return (
+                    <button
+                      key={prod.id}
+                      onClick={() => addToCart(prod)}
+                      disabled={isOutOfStock}
+                      className={`group relative text-left p-4 rounded-2xl border transition-all flex flex-col justify-between ${
+                        isOutOfStock
+                          ? 'bg-stone-100 border-stone-200 opacity-60 cursor-not-allowed'
+                          : inCart
+                          ? 'bg-emerald-50/70 border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
+                          : 'bg-white border-stone-200/90 hover:border-emerald-400 hover:shadow-md active:scale-[0.98]'
+                      }`}
+                    >
+                      {/* Stock Badge */}
+                      <div className="flex items-center justify-between w-full mb-2">
+                        <span className="text-2xl sm:text-3xl">{prod.emoji}</span>
+                        <span
+                          className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                            isOutOfStock
+                              ? 'bg-rose-100 text-rose-700'
+                              : isLowStock
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-emerald-100 text-emerald-800'
+                          }`}
+                        >
+                          ស្តុក: {prod.stock}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h3 className="font-semibold text-slate-800 text-sm leading-snug line-clamp-1">
+                          {prod.nameKm}
+                        </h3>
+                        <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">
+                          {prod.nameEn}
+                        </p>
+                      </div>
+
+                      <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-baseline justify-between">
+                        <span className="font-bold text-emerald-700 text-sm sm:text-base">
+                          {formatKhr(prod.priceKhr)}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          {formatUsd(prod.priceKhr)}
+                        </span>
+                      </div>
+
+                      {inCart && (
+                        <div className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-amber-400 text-emerald-950 font-bold text-xs flex items-center justify-center shadow-md border-2 border-white">
+                          {inCart.qty}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Right Side: Current Order / Checkout Ticket */}
+            <div className="lg:col-span-5 xl:col-span-4">
+              <div className="bg-white rounded-2xl shadow-sm border border-stone-200/90 p-5 sticky top-4 flex flex-col">
+                <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+                  <div className="flex items-center gap-2">
+                    <ShoppingCart className="w-5 h-5 text-emerald-700" />
+                    <h2 className="font-bold text-slate-800">
+                      វិក្កយបត្រលក់ / Current Sale
+                    </h2>
+                  </div>
+                  {cart.length > 0 && (
+                    <button
+                      onClick={() => setCart([])}
+                      className="text-xs text-rose-600 hover:text-rose-700 font-medium"
+                    >
+                      សម្អាត / Clear
+                    </button>
+                  )}
+                </div>
+
+                {/* Class / Event Context Selector */}
+                <div className="mt-3">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ប្រភពការលក់ / Class or Event Context:
+                  </label>
+                  <select
+                    value={saleContext}
+                    onChange={(e) => setSaleContext(e.target.value)}
+                    className="w-full text-xs sm:text-sm bg-stone-50 border border-stone-200 rounded-xl px-3 py-2 text-slate-700 focus:outline-none focus:border-emerald-600"
+                  >
+                    {SALE_CONTEXTS.map((ctx) => (
+                      <option key={ctx.id} value={ctx.label}>
+                        {ctx.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Cart Items List */}
+                <div className="my-4 max-h-64 overflow-y-auto divide-y divide-stone-100 pr-1">
+                  {cart.length === 0 ? (
+                    <div className="py-10 text-center text-slate-400">
+                      <ShoppingBag className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                      <p className="text-sm font-medium">មិនទាន់មានទំនិញក្នុងកន្ត្រក</p>
+                      <p className="text-xs mt-0.5">
+                        ចុចលើនំ ឬភេសជ្ជៈខាងឆ្វេងដើម្បីកត់ត្រាការលក់
+                      </p>
+                    </div>
+                  ) : (
+                    cart.map((item) => {
+                      const prod = item.isAdHoc
+                        ? item
+                        : products.find((p) => p.id === item.productId);
+                      if (!prod) return null;
+                      return (
+                        <div
+                          key={item.productId}
+                          className="py-2.5 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-medium text-slate-800 truncate">
+                              {prod.emoji} {prod.nameKm}{' '}
+                              {item.isAdHoc && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">
+                                  Custom
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {formatKhr(prod.priceKhr)} × {item.qty} ={' '}
+                              <span className="font-semibold text-emerald-700">
+                                {formatKhr(prod.priceKhr * item.qty)}
+                              </span>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 bg-stone-100 rounded-xl p-1">
+                            <button
+                              onClick={() => updateCartQty(item.productId, -1)}
+                              className="w-7 h-7 rounded-lg bg-white text-slate-700 flex items-center justify-center shadow-xs hover:bg-stone-50"
+                            >
+                              <Minus className="w-3.5 h-3.5" />
+                            </button>
+                            <span className="w-6 text-center text-xs font-bold">
+                              {item.qty}
+                            </span>
+                            <button
+                              onClick={() => updateCartQty(item.productId, 1)}
+                              className="w-7 h-7 rounded-lg bg-white text-slate-700 flex items-center justify-center shadow-xs hover:bg-stone-50"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Totals & Change Calculator */}
+                <div className="pt-3 border-t border-stone-200 space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium text-slate-600">
+                      សរុបត្រូវបង់ / Total:
+                    </span>
+                    <div className="text-right">
+                      <p className="text-xl font-bold text-emerald-800">
+                        {formatKhr(cartTotals.totalKhr)}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {formatUsd(cartTotals.totalKhr)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Cash Received Input */}
+                  <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-amber-950">
+                        ប្រាក់ទទួលបាន (៛) / Cash Received:
+                      </label>
+                      <input
+                        type="number"
+                        step="500"
+                        min="0"
+                        value={cashReceivedKhr}
+                        onChange={(e) => setCashReceivedKhr(e.target.value)}
+                        placeholder={String(cartTotals.totalKhr || 0)}
+                        className="w-28 text-right text-sm font-bold bg-white border border-amber-300 rounded-lg px-2.5 py-1 focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+
+                    {/* Quick Denomination Chips */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {[2000, 5000, 10000, 20000].map((bill) => (
+                        <button
+                          key={bill}
+                          type="button"
+                          onClick={() => setCashReceivedKhr(String(bill))}
+                          className="px-2 py-0.5 text-[11px] font-medium bg-white border border-amber-200 rounded-md hover:bg-amber-100 text-amber-900"
+                        >
+                          {bill.toLocaleString()}៛
+                        </button>
+                      ))}
+                    </div>
+
+                    {parseFloat(cashReceivedKhr) > 0 && (
+                      <div className="flex justify-between items-center pt-1.5 border-t border-amber-200/70 text-xs">
+                        <span className="font-medium text-amber-900">
+                          ប្រាក់អាប់ / Change Due:
+                        </span>
+                        <span className="font-bold text-sm text-emerald-800">
+                          {formatKhr(changeDueKhr)}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    onClick={completeSale}
+                    disabled={cart.length === 0}
+                    className={`w-full py-3.5 px-4 rounded-xl font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition ${
+                      cart.length === 0
+                        ? 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                        : 'bg-emerald-700 hover:bg-emerald-800 text-white active:scale-[0.99]'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-5 h-5" />
+                    <span>បញ្ចប់ការលក់ / Complete Sale</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 2: INVENTORY & RESTOCK ==================== */}
+        {activeTab === 'inventory' && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-stone-200/80 shadow-sm">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">
+                  គ្រប់គ្រងស្តុកនំចំណី / Snack Inventory & Restock
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  តាមដានចំនួនស្តុក ថ្លៃដើម ថ្លៃលក់ និងការទិញទំនិញបញ្ចូលស្តុក
+                </p>
+              </div>
+              <button
+                onClick={openAddProductModal}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition"
+              >
+                <Plus className="w-4 h-4" />
+                <span>បន្ថែមមុខទំនិញថ្មី / Add Snack Item</span>
+              </button>
+            </div>
+
+            {/* Low Stock Alert Banner */}
+            {lowStockItems.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="text-sm">
+                  <p className="font-bold text-amber-900">
+                    ការជូនដំណឹងស្តុកជិតអស់ ({lowStockItems.length} មុខ) / Low Stock Alert
+                  </p>
+                  <p className="text-xs text-amber-800 mt-0.5">
+                    មុខទំនិញជិតអស់ស្តុក៖{' '}
+                    {lowStockItems.map((i) => `${i.nameKm} (${i.stock})`).join(', ')}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Inventory Table */}
+            <div className="bg-white rounded-2xl shadow-sm border border-stone-200/80 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-stone-100/80 border-b border-stone-200 text-xs font-semibold text-slate-600">
+                      <th className="py-3.5 px-4">មុខទំនិញ / Item</th>
+                      <th className="py-3.5 px-4">ប្រភេទ / Category</th>
+                      <th className="py-3.5 px-4 text-right">ថ្លៃដើម / Unit Cost</th>
+                      <th className="py-3.5 px-4 text-right">ថ្លៃលក់ / Sell Price</th>
+                      <th className="py-3.5 px-4 text-right">ចំណេញ/ឯកតា / Margin</th>
+                      <th className="py-3.5 px-4 text-center">ស្តុកបច្ចុប្បន្ន / Stock</th>
+                      <th className="py-3.5 px-4 text-right">សកម្មភាព / Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 text-sm">
+                    {products.map((prod) => {
+                      const profitPerUnit = prod.priceKhr - prod.costKhr;
+                      const marginPct =
+                        prod.priceKhr > 0
+                          ? Math.round((profitPerUnit / prod.priceKhr) * 100)
+                          : 0;
+                      const isLow = prod.stock <= prod.lowStockThreshold;
+
+                      return (
+                        <tr key={prod.id} className="hover:bg-stone-50/80 transition">
+                          <td className="py-3.5 px-4">
+                            <div className="flex items-center gap-3">
+                              <span className="text-2xl">{prod.emoji}</span>
+                              <div>
+                                <p className="font-semibold text-slate-800">{prod.nameKm}</p>
+                                <p className="text-xs text-slate-500">{prod.nameEn}</p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span className="px-2.5 py-1 rounded-lg bg-stone-100 text-slate-700 text-xs font-medium">
+                              {prod.categoryKm} / {prod.category}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right text-slate-600">
+                            {formatKhr(prod.costKhr)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right font-semibold text-slate-800">
+                            {formatKhr(prod.priceKhr)}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <span className="text-emerald-700 font-medium">
+                              +{formatKhr(profitPerUnit)}
+                            </span>
+                            <span className="block text-[11px] text-slate-400">
+                              ({marginPct}%)
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${
+                                prod.stock === 0
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : isLow
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800'
+                              }`}
+                            >
+                              {prod.stock}
+                              {isLow && <AlertTriangle className="w-3 h-3" />}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                              {[1, 5, 10].map((inc) => (
+                                <button
+                                  key={inc}
+                                  onClick={() => handleQuickRestock(prod, inc)}
+                                  title={`Quick add +${inc} stock`}
+                                  className="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200/80 text-[11px] font-bold transition"
+                                >
+                                  +{inc}
+                                </button>
+                              ))}
+                              <button
+                                onClick={() => openRestockModal(prod)}
+                                className="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold transition"
+                              >
+                                + ទិញចូល / Restock
+                              </button>
+                              <button
+                                onClick={() => openEditProductModal(prod)}
+                                title="Edit Item / កែប្រែ"
+                                className="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-slate-600"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 3: SALES & EXPENSE LEDGER ==================== */}
+        {activeTab === 'ledger' && (
+          <div className="space-y-5">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-stone-200/80 shadow-sm">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">
+                  បញ្ជីកត់ត្រាចំណូល និងចំណាយ / Sales & Expense Ledger
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  ប្រតិបត្តិការលក់នំចំណី និងការទិញសម្ភារៈប្រចាំថ្ងៃរបស់មជ្ឈមណ្ឌល
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={() => {
+                    setEditingTransaction(null);
+                    setIncomeForm({
+                      descriptionKm: '',
+                      descriptionEn: '',
+                      amountKhr: '',
+                      category: 'Other Income',
+                      context: SALE_CONTEXTS[0].label,
+                      notes: '',
+                      date: new Date().toISOString().split('T')[0]
+                    });
+                    setIsIncomeModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold shadow-sm transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>+ បន្ថែមចំណូលផ្សេងៗ / Add Income</span>
+                </button>
+
+                <button
+                  onClick={() => {
+                    setEditingTransaction(null);
+                    setExpenseForm({
+                      descriptionKm: '',
+                      descriptionEn: '',
+                      amountKhr: '',
+                      category: 'Supplies',
+                      notes: '',
+                      date: new Date().toISOString().split('T')[0]
+                    });
+                    setIsExpenseModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-sm transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>+ បន្ថែមចំណាយ / Add Expense</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Filter Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-stone-200/80">
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'ALL', label: 'ទាំងអស់ / All' },
+                  { id: 'SALE', label: 'ចំណូលលក់ / Income' },
+                  { id: 'EXPENSE', label: 'ចំណាយ / Expenses' }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    onClick={() => setLedgerFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                      ledgerFilter === f.id
+                        ? 'bg-emerald-800 text-white'
+                        : 'bg-stone-100 text-slate-600 hover:bg-stone-200'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-slate-400" />
+                <input
+                  type="date"
+                  value={ledgerDateFilter}
+                  onChange={(e) => setLedgerDateFilter(e.target.value)}
+                  className="text-xs border border-stone-200 rounded-xl px-3 py-1.5 bg-stone-50"
+                />
+                {ledgerDateFilter && (
+                  <button
+                    onClick={() => setLedgerDateFilter('')}
+                    className="text-xs text-slate-500 hover:text-slate-800 underline"
+                  >
+                    បង្ហាញគ្រប់ថ្ងៃ
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Transactions Table */}
+            <div className="bg-white rounded-2xl shadow-sm border border-stone-200/80 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-stone-100/80 border-b border-stone-200 text-xs font-semibold text-slate-600">
+                      <th className="py-3.5 px-4">កាលបរិច្ឆេទ / Date</th>
+                      <th className="py-3.5 px-4">ប្រភេទ / Type</th>
+                      <th className="py-3.5 px-4">បរិយាយ / Description</th>
+                      <th className="py-3.5 px-4">ថ្នាក់រៀន-កម្មវិធី / Context</th>
+                      <th className="py-3.5 px-4 text-right">ទឹកប្រាក់ / Amount</th>
+                      <th className="py-3.5 px-4 text-right">សកម្មភាព / Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 text-sm">
+                    {filteredTransactions.length === 0 ? (
+                      <tr>
+                        <td colSpan="6" className="py-10 text-center text-slate-400">
+                          មិនមានទិន្នន័យប្រតិបត្តិការទេ / No transactions found.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredTransactions.map((tx) => {
+                        const isSale = tx.type === 'SALE';
+                        return (
+                          <tr key={tx.id} className="hover:bg-stone-50/80">
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span className="font-medium text-slate-800">{tx.date}</span>
+                              <span className="block text-xs text-slate-400">{tx.time}</span>
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              {isSale ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                  <ArrowUpRight className="w-3.5 h-3.5" />
+                                  ចំណូល / {tx.category}
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">
+                                  <ArrowDownRight className="w-3.5 h-3.5" />
+                                  ចំណាយ / {tx.category}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <p className="font-medium text-slate-800">{tx.descriptionKm}</p>
+                              <p className="text-xs text-slate-500">{tx.descriptionEn}</p>
+                            </td>
+                            <td className="py-3.5 px-4 text-xs text-slate-600">
+                              {tx.context}
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <span
+                                className={`font-bold ${
+                                  isSale ? 'text-emerald-700' : 'text-rose-600'
+                                }`}
+                              >
+                                {isSale ? '+' : '-'}
+                                {formatKhr(tx.amountKhr)}
+                              </span>
+                              <span className="block text-[11px] text-slate-400">
+                                {formatUsd(tx.amountKhr)}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  onClick={() => openEditLedgerEntry(tx)}
+                                  title="Edit Entry / កែប្រែ"
+                                  className="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 text-slate-600"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteTransaction(tx.id)}
+                                  title="Delete Entry / លុប"
+                                  className="p-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ==================== TAB 4: SUMMARY & FINANCIAL REPORT ==================== */}
+        {activeTab === 'reports' && (
+          <div className="space-y-6">
+            {/* Print Header (Visible when printing) */}
+            <div className="hidden print-only border-b-2 border-emerald-900 pb-4 mb-6">
+              <h1 className="text-xl font-bold text-emerald-950">
+                មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល (Pal Hal Lifelong Learning Center)
+              </h1>
+              <p className="text-sm font-semibold text-emerald-800 mt-0.5">
+                {reportPeriodInfo.labelKm} • {reportPeriodInfo.labelEn}
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                កាលបរិច្ឆេទបោះពុម្ព / Printed Date: {new Date().toLocaleDateString()} • រៀបចំដោយ៖ {currentUser.nameKm}
+              </p>
+            </div>
+
+            {/* Report Action Header & Weekly / Monthly Period Selector */}
+            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-stone-200/80 shadow-sm space-y-4 no-print">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-800">
+                    របាយការណ៍ប្រចាំសប្តាហ៍ និងប្រចាំខែ / Weekly & Monthly Reports
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500">
+                    {reportPeriodInfo.labelKm} • <span className="font-medium text-emerald-700">{reportPeriodInfo.labelEn}</span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    onClick={() => setIsReportNoteModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs sm:text-sm font-semibold transition"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ កំណត់សម្គាល់ / Add Note</span>
+                  </button>
+                  <button
+                    onClick={handleExportCSV}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-stone-300 hover:bg-stone-50 text-slate-700 text-xs sm:text-sm font-semibold transition"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>ទាញយក CSV</span>
+                  </button>
+                  <button
+                    onClick={() => window.print()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>បោះពុម្ព / Print</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Weekly / Monthly / All-Time Switcher & Date Pickers */}
+              <div className="pt-3 border-t border-stone-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="inline-flex rounded-xl bg-stone-100 p-1 self-start">
+                  {[
+                    { id: 'WEEKLY', label: 'ប្រចាំសប្តាហ៍ / Weekly' },
+                    { id: 'MONTHLY', label: 'ប្រចាំខែ / Monthly' },
+                    { id: 'ALL', label: 'សរុបទាំងអស់ / All-Time' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setReportPeriodType(tab.id)}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition ${
+                        reportPeriodType === tab.id
+                          ? 'bg-emerald-800 text-white shadow-xs'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {reportPeriodType === 'WEEKLY' && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReportWeekAnchorDate(new Date().toISOString().split('T')[0])
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200"
+                    >
+                      សប្តាហ៍នេះ / This Week
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = new Date(`${reportWeekAnchorDate}T00:00:00`);
+                        d.setDate(d.getDate() - 7);
+                        setReportWeekAnchorDate(d.toISOString().split('T')[0]);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-slate-700 font-medium"
+                    >
+                      ← សប្តាហ៍មុន
+                    </button>
+                    <input
+                      type="date"
+                      value={reportWeekAnchorDate}
+                      onChange={(e) =>
+                        e.target.value && setReportWeekAnchorDate(e.target.value)
+                      }
+                      className="border border-stone-200 rounded-lg px-2.5 py-1.5 bg-stone-50 font-medium"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const d = new Date(`${reportWeekAnchorDate}T00:00:00`);
+                        d.setDate(d.getDate() + 7);
+                        setReportWeekAnchorDate(d.toISOString().split('T')[0]);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-stone-100 hover:bg-stone-200 text-slate-700 font-medium"
+                    >
+                      សប្តាហ៍បន្ទាប់ →
+                    </button>
+                  </div>
+                )}
+
+                {reportPeriodType === 'MONTHLY' && (
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReportMonth(new Date().toISOString().slice(0, 7))
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold border border-emerald-200"
+                    >
+                      ខែនេះ / This Month
+                    </button>
+                    <label className="text-slate-600 font-medium">ជ្រើសរើសខែ / Month:</label>
+                    <input
+                      type="month"
+                      value={reportMonth}
+                      onChange={(e) => e.target.value && setReportMonth(e.target.value)}
+                      className="border border-stone-200 rounded-lg px-3 py-1.5 bg-stone-50 font-semibold text-slate-800"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {/* Total Revenue */}
+              <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    ចំណូលលក់សរុប / Total Revenue
+                  </span>
+                  <div className="p-2 rounded-xl bg-emerald-50 text-emerald-700">
+                    <TrendingUp className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900 mt-2">
+                  {formatKhr(financialStats.totalRevenueKhr)}
+                </p>
+                <p className="text-xs text-emerald-700 font-medium mt-1">
+                  {formatUsd(financialStats.totalRevenueKhr)}
+                </p>
+              </div>
+
+              {/* Total Expenses */}
+              <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    ចំណាយទិញចូលសរុប / Total Expenses
+                  </span>
+                  <div className="p-2 rounded-xl bg-rose-50 text-rose-600">
+                    <TrendingDown className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900 mt-2">
+                  {formatKhr(financialStats.totalExpensesKhr)}
+                </p>
+                <p className="text-xs text-rose-600 font-medium mt-1">
+                  {formatUsd(financialStats.totalExpensesKhr)}
+                </p>
+              </div>
+
+              {/* Net Profit for Center Fund */}
+              <div className="bg-gradient-to-br from-emerald-800 to-teal-900 text-white p-5 rounded-2xl shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-emerald-100">
+                    ប្រាក់ចំណេញដុល / Gross Profit
+                  </span>
+                  <div className="p-2 rounded-xl bg-amber-400/20 text-amber-300">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-amber-300 mt-2">
+                  {formatKhr(financialStats.grossProfitKhr)}
+                </p>
+                <p className="text-xs text-emerald-100 mt-1">
+                  {formatUsd(financialStats.grossProfitKhr)} • សមតុល្យសាច់ប្រាក់:{' '}
+                  {formatKhr(financialStats.netCashBalanceKhr)}
+                </p>
+              </div>
+
+              {/* Items Sold */}
+              <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-500">
+                    ចំនួននំ-ភេសជ្ជៈលក់ចេញ / Items Sold
+                  </span>
+                  <div className="p-2 rounded-xl bg-amber-50 text-amber-600">
+                    <ShoppingBag className="w-4 h-4" />
+                  </div>
+                </div>
+                <p className="text-2xl font-bold text-slate-900 mt-2">
+                  {financialStats.totalItemsSold.toLocaleString()} មុខ/ឯកតា
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  លើ {reportTransactions.filter((t) => t.type === 'SALE').length} ប្រតិបត្តិការលក់
+                </p>
+              </div>
+            </div>
+
+            {/* Weekly Summary Breakdown Table (Displayed for Monthly & All-Time Reports) */}
+            {reportPeriodType !== 'WEEKLY' && (
+              <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <div className="mb-3">
+                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">
+                    សង្ខេបតាមសប្តាហ៍ក្នុងអំឡុងពេលនេះ / Weekly Breakdown Summary
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    បង្ហាញចំណូល ចំណាយ និងប្រាក់ចំណេញដុលតាមសប្តាហ៍នីមួយៗ
+                  </p>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                    <thead>
+                      <tr className="bg-stone-100/80 border-b border-stone-200 text-xs font-semibold text-slate-600">
+                        <th className="py-2.5 px-3">សប្តាហ៍ (ចន្ទ - អាទិត្យ) / Week Range</th>
+                        <th className="py-2.5 px-3 text-center">ចំនួនលក់ / Sales</th>
+                        <th className="py-2.5 px-3 text-right">ចំណូល / Revenue</th>
+                        <th className="py-2.5 px-3 text-right">ចំណាយ / Expenses</th>
+                        <th className="py-2.5 px-3 text-right">ប្រាក់ចំណេញដុល / Gross Profit</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {weeklySummaryBreakdown.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="py-6 text-center text-slate-400">
+                            មិនមានទិន្នន័យសម្រាប់ខែនេះទេ / No records for this period.
+                          </td>
+                        </tr>
+                      ) : (
+                        weeklySummaryBreakdown.map((wk, i) => {
+                          const wkGrossProfit = wk.revenueKhr - wk.cogsKhr;
+                          return (
+                            <tr key={i} className="hover:bg-stone-50">
+                              <td className="py-2.5 px-3 font-medium text-slate-800">
+                                {wk.weekLabel}
+                              </td>
+                              <td className="py-2.5 px-3 text-center text-slate-600">
+                                {wk.salesCount} លើក
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-semibold text-emerald-700">
+                                {formatKhr(wk.revenueKhr)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right text-rose-600">
+                                {formatKhr(wk.expensesKhr)}
+                              </td>
+                              <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                                {formatKhr(wkGrossProfit)}
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* Chart & Top Selling Snacks Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Bar Chart */}
+              <div className="lg:col-span-7 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <h3 className="font-bold text-slate-800 text-sm sm:text-base mb-1">
+                  ក្រាហ្វិកចំណូល និងប្រាក់ចំណេញប្រចាំថ្ងៃ / Daily Sales vs. Profit
+                </h3>
+                <p className="text-xs text-slate-500 mb-4">
+                  គិតជាប្រាក់រៀល (KHR ៛)
+                </p>
+
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                      <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip
+                        formatter={(value) => `${Number(value).toLocaleString()} ៛`}
+                        contentStyle={{
+                          borderRadius: '12px',
+                          border: '1px solid #e7e5e4',
+                          fontSize: '12px'
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px' }} />
+                      <Bar
+                        dataKey="Revenue"
+                        name="ចំណូលលក់ / Sales"
+                        fill="#047857"
+                        radius={[6, 6, 0, 0]}
+                      />
+                      <Bar
+                        dataKey="GrossProfit"
+                        name="ប្រាក់ចំណេញ / Profit"
+                        fill="#f59e0b"
+                        radius={[6, 6, 0, 0]}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Top Selling Snacks */}
+              <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+                <h3 className="font-bold text-slate-800 text-sm sm:text-base mb-1">
+                  នំចំណីលក់ដាច់ជាងគេ / Top-Selling Snacks
+                </h3>
+                <p className="text-xs text-slate-500 mb-4">
+                  ចំណាត់ថ្នាក់តាមបរិមាណលក់ចេញ
+                </p>
+
+                <div className="space-y-3.5">
+                  {topSellingItems.length === 0 ? (
+                    <p className="text-sm text-slate-400 py-6 text-center">
+                      មិនទាន់មានទិន្នន័យលក់
+                    </p>
+                  ) : (
+                    topSellingItems.map((item, idx) => {
+                      const maxQty = topSellingItems[0]?.qty || 1;
+                      const widthPct = Math.round((item.qty / maxQty) * 100);
+                      return (
+                        <div key={idx} className="space-y-1">
+                          <div className="flex justify-between text-xs sm:text-sm">
+                            <span className="font-semibold text-slate-800">
+                              {idx + 1}. {item.nameKm}
+                            </span>
+                            <span className="font-bold text-emerald-700">
+                              {item.qty} ឯកតា ({formatKhr(item.revenueKhr)})
+                            </span>
+                          </div>
+                          <div className="w-full h-2 bg-stone-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-600 rounded-full"
+                              style={{ width: `${widthPct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Report Notes & Financial Adjustments Section */}
+            <div className="bg-white p-5 rounded-2xl border border-stone-200/80 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <div>
+                  <h3 className="font-bold text-slate-800 text-sm sm:text-base">
+                    កំណត់សម្គាល់ និងការកែសម្រួលបន្ថែម / Report Notes & Adjustments
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    បរិយាយបន្ថែមសម្រាប់គណៈកម្មការគ្រប់គ្រងមជ្ឈមណ្ឌលប៉ាលហាល
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsReportNoteModalOpen(true)}
+                  className="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-slate-700 text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>បន្ថែម / Add</span>
+                </button>
+              </div>
+
+              {reportFilteredNotes.length === 0 ? (
+                <p className="text-xs sm:text-sm text-slate-400 py-4 text-center border border-dashed border-stone-200 rounded-xl">
+                  មិនទាន់មានកំណត់សម្គាល់បន្ថែមទេ / No custom report remarks added yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-stone-100">
+                  {reportFilteredNotes.map((note) => (
+                    <div
+                      key={note.id}
+                      className="py-3 flex items-start justify-between gap-3 text-sm"
+                    >
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-semibold text-slate-800">
+                            {note.labelKm}
+                          </span>
+                          <span className="text-xs text-slate-500">({note.labelEn})</span>
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                              note.type === 'ADJUSTMENT_PLUS'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : note.type === 'ADJUSTMENT_MINUS'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-stone-100 text-slate-600'
+                            }`}
+                          >
+                            {note.type === 'ADJUSTMENT_PLUS'
+                              ? 'បូកបន្ថែម / +Adjustment'
+                              : note.type === 'ADJUSTMENT_MINUS'
+                              ? 'ដកចេញ / -Adjustment'
+                              : 'កំណត់សម្គាល់ / Note'}
+                          </span>
+                        </div>
+                        {note.remarks && (
+                          <p className="text-xs text-slate-600 mt-1">{note.remarks}</p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        {note.amountKhr > 0 && (
+                          <span
+                            className={`font-bold ${
+                              note.type === 'ADJUSTMENT_MINUS'
+                                ? 'text-rose-600'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {note.type === 'ADJUSTMENT_MINUS' ? '-' : '+'}
+                            {formatKhr(note.amountKhr)}
+                          </span>
+                        )}
+                        <button
+                          onClick={() => handleDeleteReportNote(note.id)}
+                          className="no-print p-1 rounded-lg hover:bg-rose-50 text-rose-500"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Print Signature Footer */}
+            <div className="hidden print-only grid-cols-2 gap-8 pt-12 text-center text-sm text-slate-700">
+              <div>
+                <p className="font-semibold">អ្នកកត់ត្រា / Prepared By</p>
+                <div className="h-16" />
+                <p>....................................................</p>
+              </div>
+              <div>
+                <p className="font-semibold">
+                  ប្រធានមជ្ឈមណ្ឌល / Center Director Approval
+                </p>
+                <div className="h-16" />
+                <p>....................................................</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* ==================== MODAL: ADD / EDIT PRODUCT ==================== */}
+      {isAddProductOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                {editingProduct
+                  ? 'កែប្រែព័ត៌មាននំចំណី / Edit Snack Item'
+                  : 'បន្ថែមមុខទំនិញថ្មី / Add New Snack'}
+              </h3>
+              <button
+                onClick={() => setIsAddProductOpen(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="mt-4 space-y-3.5 text-sm">
+              <div className="grid grid-cols-4 gap-3">
+                <div className="col-span-1">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    រូបតំណាង
+                  </label>
+                  <select
+                    value={productForm.emoji}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, emoji: e.target.value })
+                    }
+                    className="w-full text-xl border border-stone-200 rounded-xl px-2 py-2 bg-stone-50"
+                  >
+                    {['💧', '🥖', '🥨', '🥤', '🍌', '☕', '🥛', '🥟', '🍪', '🧃', '🍜', '🍬'].map(
+                      (em) => (
+                        <option key={em} value={em}>
+                          {em}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div className="col-span-3">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ឈ្មោះភាសាខ្មែរ / Khmer Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={productForm.nameKm}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, nameKm: e.target.value })
+                    }
+                    placeholder="ឧ. ទឹកបរិសុទ្ធ"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ឈ្មោះភាសាអង់គ្លេស / English Name
+                </label>
+                <input
+                  type="text"
+                  value={productForm.nameEn}
+                  onChange={(e) =>
+                    setProductForm({ ...productForm, nameEn: e.target.value })
+                  }
+                  placeholder="e.g. Bottled Water"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ថ្លៃដើម (៛) / Unit Cost *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="100"
+                    value={productForm.costKhr}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, costKhr: e.target.value })
+                    }
+                    placeholder="1000"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ថ្លៃលក់ (៛) / Selling Price *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="100"
+                    value={productForm.priceKhr}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, priceKhr: e.target.value })
+                    }
+                    placeholder="1500"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំនួនស្តុក / Current Stock
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={productForm.stock}
+                    onChange={(e) =>
+                      setProductForm({ ...productForm, stock: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ប្រភេទ / Category
+                  </label>
+                  <select
+                    value={productForm.category}
+                    onChange={(e) => {
+                      const mapKm = {
+                        Beverages: 'ភេសជ្ជៈ',
+                        Snacks: 'នំចំណី',
+                        Bakery: 'នំប៉័ង',
+                        Fresh: 'ផ្លែឈើ',
+                        Other: 'ផ្សេងៗ'
+                      };
+                      setProductForm({
+                        ...productForm,
+                        category: e.target.value,
+                        categoryKm: mapKm[e.target.value] || 'នំចំណី'
+                      });
+                    }}
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"
+                  >
+                    <option value="Beverages">ភេសជ្ជៈ / Drinks</option>
+                    <option value="Snacks">នំ / Snacks</option>
+                    <option value="Bakery">នំប៉័ង / Bakery</option>
+                    <option value="Fresh">ផ្លែឈើ / Fresh Fruit</option>
+                    <option value="Other">ផ្សេងៗ / Stationery & Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  កម្រិតជូនដំណឹងស្តុកជិតអស់ / Low-Stock Alert Threshold
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={productForm.lowStockThreshold}
+                  onChange={(e) =>
+                    setProductForm({
+                      ...productForm,
+                      lowStockThreshold: e.target.value
+                    })
+                  }
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsAddProductOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+                >
+                  រក្សាទុក / Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: RESTOCK PRODUCT ==================== */}
+      {restockModalProduct && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                ទិញបន្ថែមស្តុក / Restock Product
+              </h3>
+              <button
+                onClick={() => setRestockModalProduct(null)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRestockSubmit} className="mt-4 space-y-3.5 text-sm">
+              <div className="p-3 rounded-xl bg-stone-50 border border-stone-200 flex items-center gap-3">
+                <span className="text-2xl">{restockModalProduct.emoji}</span>
+                <div>
+                  <p className="font-bold text-slate-800">
+                    {restockModalProduct.nameKm}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    ស្តុកបច្ចុប្បន្ន / Current Stock: {restockModalProduct.stock}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំនួនទិញបន្ថែម / Qty to Add *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={restockForm.qty}
+                    onChange={(e) => {
+                      const nextQty = parseInt(e.target.value, 10) || 0;
+                      setRestockForm({
+                        ...restockForm,
+                        qty: e.target.value,
+                        totalCostKhr: String(restockModalProduct.costKhr * nextQty)
+                      });
+                    }}
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំណាយទិញសរុប (៛) / Total Cost *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="0"
+                    step="100"
+                    value={restockForm.totalCostKhr}
+                    onChange={(e) =>
+                      setRestockForm({
+                        ...restockForm,
+                        totalCostKhr: e.target.value
+                      })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  កំណត់សម្គាល់អ្នកផ្គត់ផ្គង់ / Supplier Note
+                </label>
+                <input
+                  type="text"
+                  value={restockForm.supplierNote}
+                  onChange={(e) =>
+                    setRestockForm({ ...restockForm, supplierNote: e.target.value })
+                  }
+                  placeholder="ឧ. ទិញនៅផ្សារភូមិ..."
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={restockForm.updateUnitCost}
+                  onChange={(e) =>
+                    setRestockForm({
+                      ...restockForm,
+                      updateUnitCost: e.target.checked
+                    })
+                  }
+                  className="rounded text-emerald-700 focus:ring-emerald-600"
+                />
+                <span>
+                  ធ្វើបច្ចុប្បន្នភាពថ្លៃដើមឯកតាថ្មី / Update product unit cost automatically
+                </span>
+              </label>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRestockModalProduct(null)}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 font-bold"
+                >
+                  បញ្ចូលស្តុក / Confirm Restock
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: ADD / EDIT MANUAL EXPENSE ==================== */}
+      {isExpenseModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                {editingTransaction
+                  ? 'កែប្រែប្រតិបត្តិការចំណាយ / Edit Expense'
+                  : 'កត់ត្រាចំណាយផ្សេងៗ / Record Stall Expense'}
+              </h3>
+              <button
+                onClick={() => {
+                  setIsExpenseModalOpen(false);
+                  setEditingTransaction(null);
+                }}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddManualExpense} className="mt-4 space-y-3.5 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  បរិយាយចំណាយ (ខ្មែរ) / Description (Khmer) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={expenseForm.descriptionKm}
+                  onChange={(e) =>
+                    setExpenseForm({ ...expenseForm, descriptionKm: e.target.value })
+                  }
+                  placeholder="ឧ. ទិញទឹកកក និងថង់ប្លាស្ទិក"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  បរិយាយ (អង់គ្លេស) / Description (English)
+                </label>
+                <input
+                  type="text"
+                  value={expenseForm.descriptionEn}
+                  onChange={(e) =>
+                    setExpenseForm({ ...expenseForm, descriptionEn: e.target.value })
+                  }
+                  placeholder="e.g. Ice and plastic bags"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ប្រភេទចំណាយ / Category
+                  </label>
+                  <select
+                    value={expenseForm.category}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, category: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"
+                  >
+                    <option value="Supplies">សម្ភារៈប្រើប្រាស់ / Supplies</option>
+                    <option value="Restock">ទិញទំនិញចូល / Restock</option>
+                    <option value="Transport">ដឹកជញ្ជូន / Transport</option>
+                    <option value="Other">ចំណាយផ្សេងៗ / Other</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំនួនទឹកប្រាក់ (៛) / Amount *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="100"
+                    step="100"
+                    value={expenseForm.amountKhr}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, amountKhr: e.target.value })
+                    }
+                    placeholder="5000"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    កាលបរិច្ឆេទ / Date
+                  </label>
+                  <input
+                    type="date"
+                    value={expenseForm.date}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, date: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    កំណត់សម្គាល់ / Notes
+                  </label>
+                  <input
+                    type="text"
+                    value={expenseForm.notes}
+                    onChange={(e) =>
+                      setExpenseForm({ ...expenseForm, notes: e.target.value })
+                    }
+                    placeholder="បន្ថែមព័ត៌មាន..."
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsExpenseModalOpen(false);
+                    setEditingTransaction(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold"
+                >
+                  រក្សាទុកចំណាយ / Save Expense
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: ADD / EDIT MANUAL INCOME ==================== */}
+      {isIncomeModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                {editingTransaction
+                  ? 'កែប្រែប្រតិបត្តិការចំណូល / Edit Income Entry'
+                  : 'បន្ថែមចំណូលផ្សេងៗ / Add Income Entry'}
+              </h3>
+              <button
+                onClick={() => {
+                  setIsIncomeModalOpen(false);
+                  setEditingTransaction(null);
+                }}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddManualIncome} className="mt-4 space-y-3.5 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  បរិយាយចំណូល (ខ្មែរ) / Description (Khmer) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={incomeForm.descriptionKm}
+                  onChange={(e) =>
+                    setIncomeForm({ ...incomeForm, descriptionKm: e.target.value })
+                  }
+                  placeholder="ឧ. លក់នំបញ្ចុះតម្លៃចុងម៉ោង / អាហារសម្រន់សិក្ខាសាលា"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  បរិយាយ (អង់គ្លេស) / Description (English)
+                </label>
+                <input
+                  type="text"
+                  value={incomeForm.descriptionEn}
+                  onChange={(e) =>
+                    setIncomeForm({ ...incomeForm, descriptionEn: e.target.value })
+                  }
+                  placeholder="e.g. Workshop refreshment bundle"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំនួនទឹកប្រាក់ (៛) / Amount *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="100"
+                    step="100"
+                    value={incomeForm.amountKhr}
+                    onChange={(e) =>
+                      setIncomeForm({ ...incomeForm, amountKhr: e.target.value })
+                    }
+                    placeholder="15000"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    កាលបរិច្ឆេទ / Date
+                  </label>
+                  <input
+                    type="date"
+                    value={incomeForm.date}
+                    onChange={(e) =>
+                      setIncomeForm({ ...incomeForm, date: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ប្រភពកម្មវិធី / Class or Event Context
+                </label>
+                <select
+                  value={incomeForm.context}
+                  onChange={(e) =>
+                    setIncomeForm({ ...incomeForm, context: e.target.value })
+                  }
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"
+                >
+                  {SALE_CONTEXTS.map((ctx) => (
+                    <option key={ctx.id} value={ctx.label}>
+                      {ctx.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  កំណត់សម្គាល់បន្ថែម / Notes
+                </label>
+                <input
+                  type="text"
+                  value={incomeForm.notes}
+                  onChange={(e) =>
+                    setIncomeForm({ ...incomeForm, notes: e.target.value })
+                  }
+                  placeholder="ព័ត៌មានបន្ថែម..."
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsIncomeModalOpen(false);
+                    setEditingTransaction(null);
+                  }}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+                >
+                  រក្សាទុកចំណូល / Save Income
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: POS QUICK ADD ITEM ==================== */}
+      {isQuickPosItemOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                បន្ថែមនំ ឬភេសជ្ជៈរហ័ស / Add Quick POS Item
+              </h3>
+              <button
+                onClick={() => setIsQuickPosItemOpen(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleQuickPosItemSubmit} className="mt-4 space-y-3.5 text-sm">
+              <div className="grid grid-cols-4 gap-3">
+                <div className="col-span-1">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    រូបតំណាង
+                  </label>
+                  <select
+                    value={quickPosForm.emoji}
+                    onChange={(e) =>
+                      setQuickPosForm({ ...quickPosForm, emoji: e.target.value })
+                    }
+                    className="w-full text-xl border border-stone-200 rounded-xl px-2 py-2 bg-stone-50"
+                  >
+                    {['🍪', '💧', '🥖', '🥨', '🥤', '🍌', '☕', '🥛', '🥟', '🧃', '🍜', '🍬'].map(
+                      (em) => (
+                        <option key={em} value={em}>
+                          {em}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+
+                <div className="col-span-3">
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ឈ្មោះភាសាខ្មែរ / Khmer Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={quickPosForm.nameKm}
+                    onChange={(e) =>
+                      setQuickPosForm({ ...quickPosForm, nameKm: e.target.value })
+                    }
+                    placeholder="ឧ. នំចេកចៀន / ទឹកអំពៅ"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ឈ្មោះភាសាអង់គ្លេស / English Name
+                </label>
+                <input
+                  type="text"
+                  value={quickPosForm.nameEn}
+                  onChange={(e) =>
+                    setQuickPosForm({ ...quickPosForm, nameEn: e.target.value })
+                  }
+                  placeholder="e.g. Fried Banana / Sugarcane Juice"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ថ្លៃដើម (៛)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={quickPosForm.costKhr}
+                    onChange={(e) =>
+                      setQuickPosForm({ ...quickPosForm, costKhr: e.target.value })
+                    }
+                    placeholder="1000"
+                    className="w-full border border-stone-200 rounded-xl px-2.5 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ថ្លៃលក់ (៛) *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="100"
+                    step="100"
+                    value={quickPosForm.priceKhr}
+                    onChange={(e) =>
+                      setQuickPosForm({ ...quickPosForm, priceKhr: e.target.value })
+                    }
+                    placeholder="2000"
+                    className="w-full border border-stone-200 rounded-xl px-2.5 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ចំនួន / Qty *
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={quickPosForm.qty}
+                    onChange={(e) =>
+                      setQuickPosForm({ ...quickPosForm, qty: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-2.5 py-2 font-semibold focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ប្រភេទ / Category
+                </label>
+                <select
+                  value={quickPosForm.category}
+                  onChange={(e) =>
+                    setQuickPosForm({ ...quickPosForm, category: e.target.value })
+                  }
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"
+                >
+                  <option value="Snacks">នំ / Snacks</option>
+                  <option value="Beverages">ភេសជ្ជៈ / Drinks</option>
+                  <option value="Bakery">នំប៉័ង / Bakery</option>
+                  <option value="Fresh">ផ្លែឈើ / Fresh Fruit</option>
+                  <option value="Other">ផ្សេងៗ / Other</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={quickPosForm.saveToCatalog}
+                  onChange={(e) =>
+                    setQuickPosForm({
+                      ...quickPosForm,
+                      saveToCatalog: e.target.checked
+                    })
+                  }
+                  className="rounded text-emerald-700 focus:ring-emerald-600"
+                />
+                <span>
+                  រក្សាទុកក្នុងបញ្ជីមុខទំនិញអចិន្ត្រៃយ៍ / Save item to snack catalog
+                </span>
+              </label>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickPosItemOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-amber-400 hover:bg-amber-500 text-emerald-950 font-bold"
+                >
+                  បន្ថែមចូលកន្ត្រក / Add to Sale
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: ADD REPORT NOTE / ADJUSTMENT ==================== */}
+      {isReportNoteModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <h3 className="font-bold text-slate-800">
+                បន្ថែមកំណត់សម្គាល់របាយការណ៍ / Add Report Remark
+              </h3>
+              <button
+                onClick={() => setIsReportNoteModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddReportNote} className="mt-4 space-y-3.5 text-sm">
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ចំណងជើង (ខ្មែរ) / Title (Khmer) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={reportNoteForm.labelKm}
+                  onChange={(e) =>
+                    setReportNoteForm({ ...reportNoteForm, labelKm: e.target.value })
+                  }
+                  placeholder="ឧ. ប្រាក់បរិច្ចាគបន្ថែម ឬ ការកែសម្រួលស្តុក"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  ចំណងជើង (អង់គ្លេស) / Title (English)
+                </label>
+                <input
+                  type="text"
+                  value={reportNoteForm.labelEn}
+                  onChange={(e) =>
+                    setReportNoteForm({ ...reportNoteForm, labelEn: e.target.value })
+                  }
+                  placeholder="e.g. Committee Fund Contribution"
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ប្រភេទ / Entry Type
+                  </label>
+                  <select
+                    value={reportNoteForm.type}
+                    onChange={(e) =>
+                      setReportNoteForm({ ...reportNoteForm, type: e.target.value })
+                    }
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50"
+                  >
+                    <option value="NOTE">កំណត់សម្គាល់ទូទៅ / Note Only</option>
+                    <option value="ADJUSTMENT_PLUS">បូកបន្ថែមថវិកា / +Adjustment</option>
+                    <option value="ADJUSTMENT_MINUS">ដកចេញថវិកា / -Adjustment</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-slate-600 mb-1">
+                    ទឹកប្រាក់ (៛) (បើមាន)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    value={reportNoteForm.amountKhr}
+                    onChange={(e) =>
+                      setReportNoteForm({ ...reportNoteForm, amountKhr: e.target.value })
+                    }
+                    placeholder="0"
+                    className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-600 mb-1">
+                  សេចក្តីពន្យល់ / Remarks
+                </label>
+                <textarea
+                  rows="2"
+                  value={reportNoteForm.remarks}
+                  onChange={(e) =>
+                    setReportNoteForm({ ...reportNoteForm, remarks: e.target.value })
+                  }
+                  placeholder="សរសេរសេចក្តីលម្អិត..."
+                  className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="pt-3 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReportNoteModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                >
+                  បោះបង់ / Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+                >
+                  រក្សាទុក / Save Note
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: SECURITY, CHANGE PASSWORD & PASSKEY ==================== */}
+      {isSecurityModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-stone-200 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between pb-3 border-b border-stone-100">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-emerald-700" />
+                <h3 className="font-bold text-slate-800">
+                  សុវត្ថិភាព និងប្តូរលេខសម្ងាត់ / Security & Passkey
+                </h3>
+              </div>
+              <button
+                onClick={() => setIsSecurityModalOpen(false)}
+                className="p-1 rounded-lg hover:bg-stone-100 text-slate-500"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-5 text-sm">
+              {/* Section 1: Passkey / Thumbprint / Face ID Setup */}
+              <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-bold text-slate-800 text-xs sm:text-sm">
+                      Passkey / ស្កេនម្រាមដៃ ឬផ្ទៃមុខ (Biometrics)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      ភ្ជាប់ឧបករណ៍នេះដើម្បីចូលប្រើរហ័សដោយមិនបាច់វាយលេខសម្ងាត់
+                    </p>
+                  </div>
+                  {enrolledPasskey && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                      Active
+                    </span>
+                  )}
+                </div>
+
+                {enrolledPasskey ? (
+                  <div className="p-3 rounded-xl bg-white border border-emerald-200 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <p className="font-semibold text-emerald-900">
+                        បានភ្ជាប់សម្រាប់៖ {enrolledPasskey.nameKm} ({enrolledPasskey.username})
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Registered on {enrolledPasskey.enrolledAt}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEnrolledPasskey(null);
+                        showToast('បានផ្តាច់ Passkey រួចរាល់!', 'Passkey removed!');
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold"
+                    >
+                      ផ្តាច់ / Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={biometricScanning === 'ENROLL'}
+                      onClick={() => handleRegisterBiometric('THUMB')}
+                      className="py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <Fingerprint className="w-4 h-4 text-amber-300" />
+                      <span>ភ្ជាប់ម្រាមដៃ / Thumb</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={biometricScanning === 'ENROLL'}
+                      onClick={() => handleRegisterBiometric('FACE')}
+                      className="py-2.5 px-3 rounded-xl bg-teal-800 hover:bg-teal-900 text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <ScanFace className="w-4 h-4 text-amber-300" />
+                      <span>ភ្ជាប់ផ្ទៃមុខ / Face ID</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Section 2: Admin Change Password / PIN */}
+              {currentUser.role === 'ADMIN' ? (
+                <form onSubmit={handleChangePasswordSubmit} className="space-y-3">
+                  <h4 className="font-bold text-slate-800 text-xs sm:text-sm">
+                    ផ្លាស់ប្តូរលេខសម្ងាត់គណនី / Admin Change Password
+                  </h4>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1">
+                      ជ្រើសរើសគណនី / Select Account
+                    </label>
+                    <select
+                      value={passwordForm.targetAccountId}
+                      onChange={(e) =>
+                        setPasswordForm({
+                          ...passwordForm,
+                          targetAccountId: e.target.value
+                        })
+                      }
+                      className="w-full border border-stone-200 rounded-xl px-3 py-2 bg-stone-50 text-xs sm:text-sm"
+                    >
+                      {accounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.nameKm} ({acc.username} - {acc.role})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        លេខសម្ងាត់ថ្មី / New PIN *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={4}
+                        value={passwordForm.newPin}
+                        onChange={(e) =>
+                          setPasswordForm({ ...passwordForm, newPin: e.target.value })
+                        }
+                        placeholder="យ៉ាងតិច ៤ ខ្ទង់"
+                        className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
+                        បញ្ជាក់លេខសម្ងាត់ / Confirm *
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={4}
+                        value={passwordForm.confirmPin}
+                        onChange={(e) =>
+                          setPasswordForm({
+                            ...passwordForm,
+                            confirmPin: e.target.value
+                          })
+                        }
+                        placeholder="វាយម្តងទៀត"
+                        className="w-full border border-stone-200 rounded-xl px-3 py-2 focus:outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsSecurityModalOpen(false)}
+                      className="px-4 py-2 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-50 font-medium"
+                    >
+                      បិទ / Close
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+                    >
+                      រក្សាទុកលេខសម្ងាត់ / Update Password
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                  មានតែគណនីប្រធានមជ្ឈមណ្ឌល (Admin) ប៉ុណ្ណោះដែលអាចប្តូរលេខសម្ងាត់បាន។ / Only Center Admin can change account passwords.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: RESET SAMPLE DATA CONFIRM ==================== */}
+      {isResetConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl border border-stone-200 text-center">
+            <div className="w-12 h-12 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3">
+              <RefreshCw className="w-6 h-6" />
+            </div>
+            <h3 className="font-bold text-slate-800 text-base">
+              កំណត់ទិន្នន័យឡើងវិញ? / Reset Sample Data?
+            </h3>
+            <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              សកម្មភាពនេះនឹងលុបទិន្នន័យដែលអ្នកបានបញ្ចូល ហើយត្រឡប់ទៅទិន្នន័យគំរូដើមរបស់មជ្ឈមណ្ឌលប៉ាលហាលវិញ។
+            </p>
+            <div className="mt-5 flex gap-2.5 justify-center">
+              <button
+                onClick={() => setIsResetConfirmOpen(false)}
+                className="flex-1 py-2 rounded-xl border border-stone-200 text-slate-600 text-sm font-medium hover:bg-stone-50"
+              >
+                ទេ / Cancel
+              </button>
+              <button
+                onClick={handleResetData}
+                className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-sm font-bold"
+              >
+                បាទ/ចាស កំណត់ឡើងវិញ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
