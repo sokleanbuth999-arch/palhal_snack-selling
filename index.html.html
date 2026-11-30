@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ប្រព័ន្ធគ្រប់គ្រងចំណូល-ចំណាយ មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Kantumruy Pro & Moul -->
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,300..700;1,300..700&family=Moul&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Kantumruy Pro', sans-serif; }
+        .font-moul { font-family: 'Moul', serif; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- LOGIN OVERLAY / MODAL -->
+    <div id="auth-overlay" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl space-y-6">
+            <div class="text-center space-y-2">
+                <div class="bg-emerald-100 text-emerald-800 w-14 h-14 rounded-2xl mx-auto flex items-center justify-center">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                </div>
+                <h2 class="font-moul text-lg text-emerald-900">មជ្ឈមណ្ឌលប៉ាលហាល</h2>
+                <p class="text-xs text-slate-500">សូមចូលគណនីរបស់អ្នកដើម្បីប្រើប្រាស់ប្រព័ន្ធ</p>
+            </div>
+
+            <!-- Login Form -->
+            <form id="login-form" onsubmit="handleLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">អ៊ីមែល (Email)</label>
+                    <input type="email" id="login-email" required placeholder="name@example.com" class="w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">ពាក្យសម្ងាត់ (Password)</label>
+                    <input type="password" id="login-password" required placeholder="•••••" class="w-full px-4 py-3 border rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <p id="login-error" class="text-xs text-rose-600 font-medium text-center hidden">អ៊ីមែល ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវ!</p>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl transition shadow-sm">
+                    ចូលប្រព័ន្ធ (Login)
+                </button>
+            </form>
+            <div class="text-center text-xs text-slate-400">
+                Admin: sokleanbuth99@gmail.com | PW: 12345
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN APP WRAPPER (Hidden until logged in) -->
+    <div id="main-app" class="flex flex-col min-h-screen hidden">
+        <!-- Header & Navigation -->
+        <header class="bg-emerald-900 text-white shadow-md sticky top-0 z-40 no-print">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div class="flex items-center gap-3 text-center md:text-left">
+                    <div class="bg-emerald-800 p-2.5 rounded-xl border border-emerald-700 shadow-inner">
+                        <svg class="w-8 h-8 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    </div>
+                    <div>
+                        <h1 class="font-moul text-lg md:text-xl text-emerald-100 tracking-wide">មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល</h1>
+                        <p class="text-xs text-emerald-300">ប្រព័ន្ធគ្រប់គ្រងចំណូល-ចំណាយ និងរបាយការណ៍ហិរញ្ញវត្ថុ</p>
+                    </div>
+                </div>
+
+                <!-- Currency & User Info Dropdown -->
+                <div class="flex items-center gap-3">
+                    <div class="bg-emerald-950/60 p-1 rounded-xl flex items-center border border-emerald-700">
+                        <span class="text-xs px-2 text-emerald-300 font-medium">រូបិយប័ណ្ណ៖</span>
+                        <button onclick="setCurrency('USD')" id="btn-usd" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-emerald-900 shadow">USD ($)</button>
+                        <button onclick="setCurrency('KHR')" id="btn-khr" class="px-3 py-1 rounded-lg text-xs font-bold transition text-emerald-200 hover:text-white">KHR (៛)</button>
+                    </div>
+                    <div class="flex items-center gap-2 bg-emerald-950/80 px-3 py-1.5 rounded-xl border border-emerald-700">
+                        <span id="current-user-badge" class="text-xs text-emerald-200 font-medium">Admin</span>
+                        <button onclick="openChangePasswordModal()" class="text-xs text-emerald-300 hover:text-white underline">ប្តូរពាក្យសម្ងាត់</button>
+                        <button onclick="handleLogout()" class="text-xs bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg transition font-medium">ចាកចេញ</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Navigation Menu Tabs -->
+            <div class="bg-emerald-950/80 border-t border-emerald-800/60">
+                <div class="max-w-7xl mx-auto px-4 flex overflow-x-auto space-x-1 py-2 scrollbar-none">
+                    <button onclick="switchTab('dashboard')" id="tab-dashboard" class="px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-emerald-900 flex items-center gap-2 shrink-0 shadow-sm">ផ្ទាំងព័ត៌មាន</button>
+                    <button onclick="switchTab('transactions')" id="tab-transactions" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-900 flex items-center gap-2 shrink-0">បញ្ជីចំណូល-ចំណាយ</button>
+                    <button onclick="switchTab('entry')" id="tab-entry" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-900 flex items-center gap-2 shrink-0">បញ្ចូលទិន្នន័យ</button>
+                    <button onclick="switchTab('reports')" id="tab-reports" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-900 flex items-center gap-2 shrink-0">របាយការណ៍សង្ខេប</button>
+                    <button onclick="switchTab('admin')" id="tab-admin" class="px-4 py-2 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-900 flex items-center gap-2 shrink-0 hidden">គ្រប់គ្រងអ្នកប្រើប្រាស់ (Admin)</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full">
+            <!-- TAB 1: DASHBOARD -->
+            <div id="section-dashboard" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase">ចំណូលសរុប (INCOME)</p>
+                            <h3 id="kpi-income" class="text-2xl font-bold text-emerald-600 mt-1">$0.00</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase">ចំណាយសរុប (EXPENSE)</p>
+                            <h3 id="kpi-expense" class="text-2xl font-bold text-rose-600 mt-1">$0.00</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase">ប្រាក់ចំណេញ (NET)</p>
+                            <h3 id="kpi-net" class="text-2xl font-bold text-blue-600 mt-1">$0.00</h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                        <div>
+                            <p class="text-xs font-semibold text-slate-500 uppercase">ប្រតិបត្តិការសរុប</p>
+                            <h3 id="kpi-count" class="text-2xl font-bold text-slate-700 mt-1">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-4">ប្រៀបធៀបចំណូល-ចំណាយ ប្រចាំខែ</h3>
+                        <div class="relative h-72"><canvas id="barChart"></canvas></div>
+                    </div>
+                    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-4">ការបែងចែកចំណាយតាមជំពូក</h3>
+                        <div class="relative h-72 flex justify-center"><canvas id="doughnutChart"></canvas></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 2: TRANSACTIONS -->
+            <div id="section-transactions" class="space-y-6 hidden">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6">
+                        <h2 class="text-lg font-bold text-slate-800">បញ្ជីចំណូល-ចំណាយទាំងអស់</h2>
+                        <div class="flex gap-3">
+                            <input type="text" id="search-input" oninput="applyFilters()" placeholder="ស្វែងរក..." class="px-3 py-2 border rounded-xl text-sm">
+                            <button onclick="exportCSV()" class="bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm">ទាញយក CSV</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-xs uppercase text-slate-700">
+                                    <th class="p-3">កាលបរិច្ឆេទ</th>
+                                    <th class="p-3">ប្រភេទ</th>
+                                    <th class="p-3">ជំពូក</th>
+                                    <th class="p-3">បរិយាយ</th>
+                                    <th class="p-3">ទឹកប្រាក់</th>
+                                    <th class="p-3 text-center">សកម្មភាព</th>
+                                </tr>
+                            </thead>
+                            <tbody id="transactions-table-body" class="text-sm divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: ENTRY -->
+            <div id="section-entry" class="max-w-3xl mx-auto space-y-6 hidden">
+                <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
+                    <h2 class="text-xl font-bold text-slate-800 mb-6">ចុះឈ្មោះចំណូល ឬ ចំណាយថ្មី</h2>
+                    <form id="transaction-form" onsubmit="handleFormSubmit(event)" class="space-y-4">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-xs uppercase mb-1">កាលបរិច្ឆេទ</label><input type="date" id="t-date" required class="w-full p-2.5 border rounded-xl"></div>
+                            <div>
+                                <label class="block text-xs uppercase mb-1">ប្រភេទ</label>
+                                <select id="t-type" onchange="updateCategoryOptions()" class="w-full p-2.5 border rounded-xl">
+                                    <option value="Income">ចំណូល</option>
+                                    <option value="Expense">ចំណាយ</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div><label class="block text-xs uppercase mb-1">ជំពូក</label><select id="t-category" class="w-full p-2.5 border rounded-xl"></select></div>
+                            <div>
+                                <label class="block text-xs uppercase mb-1">ទឹកប្រាក់</label>
+                                <div class="flex">
+                                    <input type="number" step="0.01" id="t-amount" required placeholder="0.00" class="w-full p-2.5 border rounded-l-xl">
+                                    <select id="t-currency" class="bg-slate-100 border p-2.5 rounded-r-xl"><option value="USD">USD</option><option value="KHR">KHR</option></select>
+                                </div>
+                            </div>
+                        </div>
+                        <div><label class="block text-xs uppercase mb-1">បរិយាយ</label><input type="text" id="t-desc" required class="w-full p-2.5 border rounded-xl"></div>
+                        <button type="submit" class="w-full bg-emerald-600 text-white font-semibold py-3 rounded-xl">រក្សាទុក</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- TAB 4: REPORTS -->
+            <div id="section-reports" class="space-y-6 hidden">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 no-print flex justify-between items-center">
+                    <h2 class="font-bold text-slate-800">របាយការណ៍សង្ខេប</h2>
+                    <button onclick="window.print()" class="bg-emerald-600 text-white px-5 py-2.5 rounded-xl text-sm">បោះពុម្ពរបាយការណ៍</button>
+                </div>
+                <div class="bg-white p-12 rounded-2xl shadow-sm border space-y-6">
+                    <div class="text-center">
+                        <h2 class="font-moul text-emerald-900">មជ្ឈមណ្ឌលសិក្សាពេញមួយជីវិតប៉ាលហាល</h2>
+                        <p class="text-xs text-slate-500">របាយការណ៍ហិរញ្ញវត្ថុ</p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 text-center">
+                        <div class="bg-emerald-50 p-4 rounded-xl"><p class="text-xs">ចំណូល</p><h4 id="rep-income" class="font-bold text-emerald-700">$0.00</h4></div>
+                        <div class="bg-rose-50 p-4 rounded-xl"><p class="text-xs">ចំណាយ</p><h4 id="rep-expense" class="font-bold text-rose-700">$0.00</h4></div>
+                        <div class="bg-blue-50 p-4 rounded-xl"><p class="text-xs">ចំណេញសុទ្ធ</p><h4 id="rep-net" class="font-bold text-blue-700">$0.00</h4></div>
+                    </div>
+                    <div class="pt-12 grid grid-cols-2 text-center text-sm">
+                        <div><p>បេឡា / រដ្ឋបាល</p><div class="h-16"></div><p>........................................</p></div>
+                        <div><p id="rep-date-string"></p><p>ប្រធានមជ្ឈមណ្ឌល</p><div class="h-16"></div><p>........................................</p></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 5: ADMIN - BAN & USERS MANAGEMENT -->
+            <div id="section-admin" class="space-y-6 hidden">
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">គ្រប់គ្រងគណនីអ្នកប្រើប្រាស់ និងសិទ្ធិ (Admin Panel)</h2>
+                            <p class="text-xs text-slate-500">អនុញ្ញាតឱ្យ Admin ផ្អាកសិទ្ធិ (Ban) ឬដកហូតសិទ្ធិអ្នកប្រើប្រាស់ណាមួយចេញពីប្រព័ន្ធ</p>
+                        </div>
+                        <button onclick="openAddUserModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-medium">បន្ថែមអ្នកប្រើប្រាស់ថ្មី</button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-xs uppercase text-slate-700">
+                                    <th class="p-3">អ៊ីមែលអ្នកប្រើប្រាស់</th>
+                                    <th class="p-3">តួនាទី (Role)</th>
+                                    <th class="p-3">ស្ថានភាព (Status)</th>
+                                    <th class="p-3 text-center">សកម្មភាព (Ban / Unban)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="users-table-body" class="text-sm divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- CHANGE PASSWORD MODAL -->
+    <div id="change-pw-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+            <h3 class="font-bold text-slate-800">ប្តូរពាក្យសម្ងាត់ (Change Password)</h3>
+            <form onsubmit="handlePasswordChange(event)" class="space-y-3">
+                <div><label class="block text-xs uppercase mb-1">ពាក្យសម្ងាត់ចាស់</label><input type="password" id="old-pw" required class="w-full p-2.5 border rounded-xl text-sm"></div>
+                <div><label class="block text-xs uppercase mb-1">ពាក្យសម្ងាត់ថ្មី</label><input type="password" id="new-pw" required class="w-full p-2.5 border rounded-xl text-sm"></div>
+                <p id="pw-error" class="text-xs text-rose-600 hidden">ពាក្យសម្ងាត់ចាស់មិនត្រឹមត្រូវ!</p>
+                <div class="flex gap-2 pt-2">
+                    <button type="submit" class="flex-1 bg-emerald-600 text-white py-2.5 rounded-xl text-sm font-semibold">រក្សាទុក</button>
+                    <button type="button" onclick="closeChangePasswordModal()" class="px-4 bg-slate-200 text-slate-700 py-2.5 rounded-xl text-sm font-semibold">បោះបង់</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        const EXCHANGE_RATE = 4100;
+        
+        // Users Database
+        let users = JSON.parse(localStorage.getItem('palhal_users')) || [
+            { email: "sokleanbuth99@gmail.com", password: "12345", role: "Admin", status: "Active" },
+            { email: "staff1@palhal.org", password: "123", role: "Staff", status: "Active" },
+            { email: "cashier@palhal.org", password: "123", role: "Staff", status: "Banned" }
+        ];
+
+        let currentUser = JSON.parse(localStorage.getItem('palhal_logged_user')) || null;
+
+        const CATEGORIES = {
+            Income: ["១.១ ថ្លៃសិក្សាវគ្គភាសាអង់គ្លេស (English Time)", "១.២ ថ្លៃសិក្សាវគ្គជំនាញ", "១.៣ ជំនួយឧបត្ថម្ភ", "១.៤ ចំណូលសេវាកម្ម", "១.៥ ចំណូលផ្សេងៗ"],
+            Expense: ["២.១ ប្រាក់បៀវត្សរ៍", "២.២ ប្រតិបត្តិការ (ទឹក/ភ្លើង)", "២.៣ សម្ភារការិយាល័យ", "២.៤ ជួសជុល & ថែទាំ", "២.៥ ផ្សព្វផ្សាយ", "២.៦ ចំណាយផ្សេងៗ"]
+        };
+
+        let transactions = JSON.parse(localStorage.getItem('palhal_transactions')) || [
+            { id: 1, date: "2026-06-01", type: "Income", category: "១.១ ថ្លៃសិក្សាវគ្គភាសាអង់គ្លេស (English Time)", desc: "បង់ថ្លៃសិក្សាថ្នាក់ English Time", amountUSD: 500, ref: "REC-001" },
+            { id: 2, date: "2026-06-10", type: "Expense", category: "២.១ ប្រាក់បៀវត្សរ៍", desc: "ប្រាក់ខែគ្រូប្រចាំខែ", amountUSD: 250, ref: "EXP-001" }
+        ];
+
+        let currentCurrency = 'USD';
+
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuthSession();
+            document.getElementById('t-date').valueAsDate = new Date();
+            updateCategoryOptions();
+        });
+
+        function checkAuthSession() {
+            if (currentUser && currentUser.status === 'Active') {
+                document.getElementById('auth-overlay').classList.add('hidden');
+                document.getElementById('main-app').classList.remove('hidden');
+                document.getElementById('current-user-badge').textContent = `${currentUser.email} (${currentUser.role})`;
+                
+                if (currentUser.role === 'Admin') {
+                    document.getElementById('tab-admin').classList.remove('hidden');
+                }
+                renderAll();
+            } else {
+                document.getElementById('auth-overlay').classList.remove('hidden');
+                document.getElementById('main-app').classList.add('hidden');
+            }
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value.trim();
+            const pass = document.getElementById('login-password').value.trim();
+
+            const found = users.find(u => u.email === email && u.password === pass);
+            if (found) {
+                if (found.status === 'Banned') {
+                    document.getElementById('login-error').textContent = 'គណនីនេះត្រូវបានផ្អាកសិទ្ធិ (Banned) ដោយ Admin!';
+                    document.getElementById('login-error').classList.remove('hidden');
+                    return;
+                }
+                currentUser = found;
+                localStorage.setItem('palhal_logged_user', JSON.stringify(currentUser));
+                document.getElementById('login-error').classList.add('hidden');
+                checkAuthSession();
+            } else {
+                document.getElementById('login-error').textContent = 'អ៊ីមែល ឬ ពាក្យសម្ងាត់មិនត្រឹមត្រូវ!';
+                document.getElementById('login-error').classList.remove('hidden');
+            }
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            localStorage.removeItem('palhal_logged_user');
+            checkAuthSession();
+        }
+
+        function openChangePasswordModal() {
+            document.getElementById('change-pw-modal').classList.remove('hidden');
+        }
+        function closeChangePasswordModal() {
+            document.getElementById('change-pw-modal').classList.add('hidden');
+        }
+
+        function handlePasswordChange(e) {
+            e.preventDefault();
+            const oldPw = document.getElementById('old-pw').value;
+            const newPw = document.getElementById('new-pw').value;
+
+            if (currentUser.password === oldPw) {
+                currentUser.password = newPw;
+                let uIndex = users.findIndex(u => u.email === currentUser.email);
+                if (uIndex !== -1) users[uIndex].password = newPw;
+                localStorage.setItem('palhal_users', JSON.stringify(users));
+                localStorage.setItem('palhal_logged_user', JSON.stringify(currentUser));
+                alert('ប្តូរពាក្យសម្ងាត់បានជោគជ័យ!');
+                closeChangePasswordModal();
+            } else {
+                document.getElementById('pw-error').classList.remove('hidden');
+            }
+        }
+
+        // Admin Ban / Unban User
+        function toggleUserStatus(email) {
+            if(email === 'sokleanbuth99@gmail.com') {
+                alert('មិនអាចបិទសិទ្ធិគណនី Master Admin នេះបានទេ!');
+                return;
+            }
+            users = users.map(u => {
+                if (u.email === email) {
+                    u.status = u.status === 'Active' ? 'Banned' : 'Active';
+                }
+                return u;
+            });
+            localStorage.setItem('palhal_users', JSON.stringify(users));
+            renderUsersTable();
+        }
+
+        function renderUsersTable() {
+            const tbody = document.getElementById('users-table-body');
+            tbody.innerHTML = '';
+            users.forEach(u => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-3 font-medium">${u.email}</td>
+                    <td class="p-3">${u.role}</td>
+                    <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${u.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${u.status}</span></td>
+                    <td class="p-3 text-center">
+                        ${u.email !== 'sokleanbuth99@gmail.com' ? `<button onclick="toggleUserStatus('${u.email}')" class="px-3 py-1 rounded-lg text-xs font-bold text-white ${u.status === 'Active' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}">${u.status === 'Active' ? 'Ban (ដកសិទ្ធិ)' : 'Unban (បើកសិទ្ធិ)'}</button>` : '<span class="text-xs text-slate-400">Master Admin</span>'}
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function switchTab(tabId) {
+            ['dashboard', 'transactions', 'entry', 'reports', 'admin'].forEach(id => {
+                document.getElementById(`section-${id}`).classList.add('hidden');
+                if(document.getElementById(`tab-${id}`)) document.getElementById(`tab-${id}`).className = "px-4 py-2 rounded-lg text-sm font-semibold transition text-emerald-100 hover:bg-emerald-900 flex items-center gap-2 shrink-0";
+            });
+            document.getElementById(`section-${tabId}`).classList.remove('hidden');
+            if(document.getElementById(`tab-${tabId}`)) document.getElementById(`tab-${tabId}`).className = "px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-emerald-900 flex items-center gap-2 shrink-0 shadow-sm";
+            
+            if(tabId === 'dashboard') renderCharts();
+            if(tabId === 'admin') renderUsersTable();
+        }
+
+        function setCurrency(curr) { currentCurrency = curr; renderAll(); }
+        function formatMoney(amount) {
+            return currentCurrency === 'KHR' ? (amount * EXCHANGE_RATE).toLocaleString('km-KH') + ' ៛' : '$' + amount.toFixed(2);
+        }
+
+        function updateCategoryOptions() {
+            const type = document.getElementById('t-type').value;
+            const select = document.getElementById('t-category');
+            select.innerHTML = '';
+            CATEGORIES[type].forEach(c => {
+                let opt = document.createElement('option'); opt.value = c; opt.textContent = c; select.appendChild(opt);
+            });
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            let amount = parseFloat(document.getElementById('t-amount').value);
+            if (document.getElementById('t-currency').value === 'KHR') amount = amount / EXCHANGE_RATE;
+            
+            transactions.unshift({
+                id: Date.now(),
+                date: document.getElementById('t-date').value,
+                type: document.getElementById('t-type').value,
+                category: document.getElementById('t-category').value,
+                desc: document.getElementById('t-desc').value,
+                amountUSD: amount,
+                ref: 'REC-' + Math.floor(100 + Math.random()*900)
+            });
+            localStorage.setItem('palhal_transactions', JSON.stringify(transactions));
+            document.getElementById('transaction-form').reset();
+            renderAll();
+            switchTab('transactions');
+        }
+
+        function deleteTransaction(id) {
+            transactions = transactions.filter(t => t.id !== id);
+            localStorage.setItem('palhal_transactions', JSON.stringify(transactions));
+            renderAll();
+        }
+
+        function renderAll() {
+            let inc = transactions.filter(t => t.type === 'Income').reduce((s, t) => s + t.amountUSD, 0);
+            let exp = transactions.filter(t => t.type === 'Expense').reduce((s, t) => s + t.amountUSD, 0);
+            document.getElementById('kpi-income').textContent = formatMoney(inc);
+            document.getElementById('kpi-expense').textContent = formatMoney(exp);
+            document.getElementById('kpi-net').textContent = formatMoney(inc - exp);
+            document.getElementById('kpi-count').textContent = transactions.length;
+
+            const tbody = document.getElementById('transactions-table-body');
+            tbody.innerHTML = '';
+            transactions.forEach(t => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-3">${t.date}</td>
+                    <td class="p-3"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${t.type==='Income'?'bg-emerald-100 text-emerald-800':'bg-rose-100 text-rose-800'}">${t.type}</span></td>
+                    <td class="p-3">${t.category}</td>
+                    <td class="p-3">${t.desc}</td>
+                    <td class="p-3 font-bold">${formatMoney(t.amountUSD)}</td>
+                    <td class="p-3 text-center"><button onclick="deleteTransaction(${t.id})" class="text-rose-600">លុប</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+            renderCharts();
+        }
+
+        let barInst = null, doughInst = null;
+        function renderCharts() {
+            let incM = Array(12).fill(0), expM = Array(12).fill(0);
+            transactions.forEach(t => {
+                let m = parseInt(t.date.split('-')[1]) - 1;
+                if(!isNaN(m)) { if(t.type === 'Income') incM[m] += t.amountUSD; else expM[m] += t.amountUSD; }
+            });
+            if(barInst) barInst.destroy();
+            barInst = new Chart(document.getElementById('barChart').getContext('2d'), {
+                type: 'bar',
+                data: { labels: ['មករា','កុម្ភៈ','មីនា','មេសា','ឧសភា','មិថុនា','កក្កដា','សីហា','កញ្ញា','តុលា','វិច្ឆិកា','ធ្នូ'], datasets: [{label:'ចំណូល', data:incM, backgroundColor:'#059669'},{label:'ចំណាយ', data:expM, backgroundColor:'#e11d48'}] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            let expCat = {};
+            CATEGORIES.Expense.forEach(c => expCat[c] = 0);
+            transactions.filter(t => t.type === 'Expense').forEach(t => { if(expCat[t.category]!==undefined) expCat[t.category]+=t.amountUSD; });
+            if(doughInst) doughInst.destroy();
+            doughInst = new Chart(document.getElementById('doughnutChart').getContext('2d'), {
+                type: 'doughnut',
+                data: { labels: Object.keys(expCat).map(c=>c.split(' ')[1]||c), datasets: [{ data: Object.values(expCat), backgroundColor: ['#f43f5e','#fb923c','#fbbf24','#34d399','#38bdf8','#818cf8'] }] },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+        }
+    </script>
+</body>
+</html>
